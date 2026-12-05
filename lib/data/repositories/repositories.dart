@@ -76,6 +76,7 @@ class FeedbackRepository {
     required Severity severity,
     required String description,
     required List<MediaAttachment> media,
+    String? issueDevice,
   }) async {
     final docs = await getApplicationDocumentsDirectory();
     final mediaDir = Directory(p.join(docs.path, 'media'));
@@ -104,6 +105,7 @@ class FeedbackRepository {
       severity: severity,
       description: description.trim(),
       deviceInfo: await _device.describe(),
+      issueDevice: (issueDevice?.trim().isEmpty ?? true) ? null : issueDevice!.trim(),
       createdAt: DateTime.now(),
       media: stored,
     ));

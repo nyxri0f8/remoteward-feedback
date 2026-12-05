@@ -115,6 +115,7 @@ class FeedbackEntry extends Equatable {
     required this.deviceInfo,
     required this.createdAt,
     this.severity = Severity.medium,
+    this.issueDevice,
     this.media = const [],
     this.id,
   });
@@ -127,6 +128,9 @@ class FeedbackEntry extends Equatable {
   final Severity severity;
   final String description;
   final String deviceInfo;
+
+  /// Device the reporter hit the bug on, when it isn't the collecting phone.
+  final String? issueDevice;
   final DateTime createdAt;
   final List<MediaAttachment> media;
 
@@ -140,6 +144,7 @@ class FeedbackEntry extends Equatable {
         severity: severity,
         description: description,
         deviceInfo: deviceInfo,
+        issueDevice: issueDevice,
         createdAt: createdAt,
         media: media ?? this.media,
       );
@@ -155,6 +160,7 @@ class FeedbackEntry extends Equatable {
         'severity': severity.name,
         'description': description,
         'device_info': deviceInfo,
+        'issue_device': issueDevice,
         'created_at': createdAt.toIso8601String(),
       };
 
@@ -175,6 +181,7 @@ class FeedbackEntry extends Equatable {
         severity: Severity.values.byName(m['severity']! as String),
         description: m['description']! as String,
         deviceInfo: m['device_info']! as String,
+        issueDevice: m['issue_device'] as String?,
         createdAt: DateTime.parse(m['created_at']! as String),
         media: media,
       );
@@ -189,6 +196,7 @@ class FeedbackEntry extends Equatable {
         severity,
         description,
         deviceInfo,
+        issueDevice,
         createdAt,
         media,
       ];

@@ -25,7 +25,9 @@ class CsvExportService {
           e.ownerEmail,
           'Name: ${e.user.name}\nEmail: ${e.user.email}\nContact: ${e.user.contact}',
           '${e.issueTitle}\nSeverity: ${e.severity.name.toUpperCase()}',
-          e.deviceInfo,
+          e.issueDevice == null
+              ? e.deviceInfo
+              : '${e.issueDevice}\n(collected on ${e.deviceInfo})',
           [
             e.description,
             if (e.media.isNotEmpty) '',

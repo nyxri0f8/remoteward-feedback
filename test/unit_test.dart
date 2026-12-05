@@ -57,6 +57,21 @@ void main() {
       expect(out, contains('Download/RemoteWardFeedback/media/a.jpg'));
     });
 
+    test('User Device shows the reporter device when given', () {
+      final e = FeedbackEntry(
+        ownerUid: 'u1',
+        ownerEmail: 'o@x.com',
+        user: const UserDetails(name: 'A', email: 'a@x.com', contact: '9876543210'),
+        issueTitle: 't',
+        description: 'd',
+        deviceInfo: 'Google Pixel 7',
+        issueDevice: 'iPhone 13, iOS 18',
+        createdAt: DateTime(2026),
+      );
+      final out = const CsvExportService().build([e]);
+      expect(out, contains('iPhone 13, iOS 18\n(collected on Google Pixel 7)'));
+    });
+
     test('neutralises formula injection', () {
       expect(CsvExportService.sanitize('=HYPERLINK("x")'), "'=HYPERLINK(\"x\")");
       expect(CsvExportService.sanitize('+1'), "'+1");
@@ -97,6 +112,7 @@ void main() {
       expect(mine.single.media.single.publicUri,
           'Download/RemoteWardFeedback/media/a.jpg');
       expect(mine.single.severity, Severity.high);
+      expect(mine.single.issueDevice, isNull);
       expect(await db.countFeedback(ownerUid: 'u1'), 1);
       expect(await db.countFeedback(), 2);
     });

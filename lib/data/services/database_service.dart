@@ -9,7 +9,7 @@ class DatabaseService {
       : _factory = factory ?? databaseFactory,
         _path = path; // ignore: prefer_initializing_formals
 
-  static const _version = 1;
+  static const _version = 2;
   final DatabaseFactory _factory;
   final String? _path;
   Database? _db;
@@ -23,6 +23,12 @@ class DatabaseService {
       options: OpenDatabaseOptions(
         version: _version,
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
+        onUpgrade: (db, from, to) async {
+          // v2: device the issue happened on (may differ from collector).
+          if (from < 2) {
+            await db.execute('ALTER TABLE feedback ADD COLUMN issue_device TEXT');
+          }
+        },
         onCreate: (db, _) async {
           final batch = db.batch()
             ..execute('''
@@ -46,6 +52,7 @@ class DatabaseService {
                 severity TEXT NOT NULL DEFAULT 'medium',
                 description TEXT NOT NULL,
                 device_info TEXT NOT NULL,
+                issue_device TEXT,
                 created_at TEXT NOT NULL
               )''')
             ..execute('''

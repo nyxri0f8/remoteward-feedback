@@ -29,12 +29,16 @@ final class IssueSubmitted extends FeedbackEvent {
     required this.title,
     required this.description,
     this.severity = Severity.medium,
+    this.issueDevice,
   });
   final String title;
   final String description;
   final Severity severity;
+
+  /// null = happened on this (collecting) device.
+  final String? issueDevice;
   @override
-  List<Object?> get props => [title, description, severity];
+  List<Object?> get props => [title, description, severity, issueDevice];
 }
 
 enum MediaSource { gallery, camera, video, cameraVideo }
@@ -88,6 +92,7 @@ final class FeedbackState extends Equatable {
     this.severity = Severity.medium,
     this.description = '',
     this.consent = false,
+    this.issueDevice,
     this.media = const [],
     this.status = SubmitStatus.idle,
     this.error,
@@ -103,6 +108,7 @@ final class FeedbackState extends Equatable {
   final Severity severity;
   final String description;
   final bool consent;
+  final String? issueDevice;
   final List<MediaAttachment> media;
   final SubmitStatus status;
   final String? error;
@@ -120,6 +126,7 @@ final class FeedbackState extends Equatable {
     Severity? severity,
     String? description,
     bool? consent,
+    String? Function()? issueDevice,
     List<MediaAttachment>? media,
     SubmitStatus? status,
     String? Function()? error,
@@ -133,6 +140,7 @@ final class FeedbackState extends Equatable {
         severity: severity ?? this.severity,
         description: description ?? this.description,
         consent: consent ?? this.consent,
+        issueDevice: issueDevice != null ? issueDevice() : this.issueDevice,
         media: media ?? this.media,
         status: status ?? this.status,
         error: error != null ? error() : this.error,
@@ -148,6 +156,7 @@ final class FeedbackState extends Equatable {
         severity,
         description,
         consent,
+        issueDevice,
         media,
         status,
         error,
@@ -194,8 +203,9 @@ class FeedbackBloc extends Bloc<FeedbackEvent, FeedbackState> {
   }
 
   void _onIssue(IssueSubmitted e, Emitter<FeedbackState> emit) {
-    final invalid =
-        Validators.issueTitle(e.title) ?? Validators.description(e.description);
+    final invalid = Validators.issueTitle(e.title) ??
+        Validators.description(e.description) ??
+        (e.issueDevice == null ? null : Validators.issueDevice(e.issueDevice));
     if (invalid != null) {
       emit(state.copyWith(error: () => invalid));
       return;
@@ -203,6 +213,7 @@ class FeedbackBloc extends Bloc<FeedbackEvent, FeedbackState> {
     emit(state.copyWith(
       issueTitle: e.title.trim(),
       severity: e.severity,
+      issueDevice: () => e.issueDevice?.trim(),
       description: e.description.trim(),
       step: FeedbackStep.media,
       forward: true,
@@ -277,6 +288,7 @@ class FeedbackBloc extends Bloc<FeedbackEvent, FeedbackState> {
         severity: state.severity,
         description: state.description,
         media: state.media,
+        issueDevice: state.issueDevice,
       );
       emit(state.copyWith(
         status: SubmitStatus.idle,

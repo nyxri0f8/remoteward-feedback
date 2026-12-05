@@ -161,8 +161,9 @@ class IssueScreen extends StatefulWidget {
 
 class _IssueScreenState extends State<IssueScreen> {
   final _form = GlobalKey<FormState>();
-  late final TextEditingController _title, _desc;
+  late final TextEditingController _title, _desc, _device;
   late Severity _severity;
+  late bool _thisDevice;
   bool _attempted = false;
 
   static const _suggestions = [
@@ -179,6 +180,8 @@ class _IssueScreenState extends State<IssueScreen> {
     super.initState();
     final s = context.read<FeedbackBloc>().state;
     _severity = s.severity;
+    _thisDevice = s.issueDevice == null;
+    _device = TextEditingController(text: s.issueDevice ?? '');
     _title = TextEditingController(text: s.issueTitle);
     _desc = TextEditingController(text: s.description)
       ..addListener(() => setState(() {}));
@@ -188,6 +191,7 @@ class _IssueScreenState extends State<IssueScreen> {
   void dispose() {
     _title.dispose();
     _desc.dispose();
+    _device.dispose();
     super.dispose();
   }
 
@@ -204,6 +208,7 @@ class _IssueScreenState extends State<IssueScreen> {
           title: _title.text,
           description: _desc.text,
           severity: _severity,
+          issueDevice: _thisDevice ? null : _device.text,
         ));
   }
 
@@ -297,6 +302,45 @@ class _IssueScreenState extends State<IssueScreen> {
                   counterStyle: TextStyle(color: c.onSurfaceVariant),
                 ),
                 validator: Validators.description,
+              ),
+              const SizedBox(height: Gap.md),
+              Card(
+                child: Column(children: [
+                  SwitchListTile(
+                    value: _thisDevice,
+                    onChanged: (v) {
+                      HapticFeedback.selectionClick();
+                      setState(() => _thisDevice = v);
+                    },
+                    secondary: const Icon(Icons.smartphone_rounded),
+                    title: const Text('Happened on this phone'),
+                    subtitle: Text(_thisDevice
+                        ? 'Device details are added automatically'
+                        : 'Tell us which device had the issue'),
+                  ),
+                  AnimatedSize(
+                    duration: Motion.medium,
+                    curve: Motion.emphasized,
+                    child: _thisDevice
+                        ? const SizedBox(width: double.infinity)
+                        : Padding(
+                            padding: const EdgeInsets.fromLTRB(
+                                Gap.md, 0, Gap.md, Gap.md),
+                            child: TextFormField(
+                              controller: _device,
+                              maxLength: 80,
+                              textCapitalization: TextCapitalization.words,
+                              decoration: const InputDecoration(
+                                labelText: 'Device and OS',
+                                hintText: 'e.g. iPhone 13, iOS 18',
+                                prefixIcon: Icon(Icons.devices_other_rounded),
+                                counterText: '',
+                              ),
+                              validator: Validators.issueDevice,
+                            ),
+                          ),
+                  ),
+                ]),
               ),
             ],
           ),

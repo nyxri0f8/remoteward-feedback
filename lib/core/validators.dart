@@ -34,6 +34,13 @@ class Validators {
     return null;
   }
 
+  static String? issueDevice(String? v) {
+    final s = v?.trim() ?? '';
+    if (s.length < 2) return 'Enter the device model (e.g. iPhone 13, iOS 18)';
+    if (s.length > 80) return 'Keep the device name under 80 characters';
+    return null;
+  }
+
   static String? description(String? v) {
     final s = v?.trim() ?? '';
     if (s.length < 15) return 'Describe the issue in a bit more detail (15+ characters)';
