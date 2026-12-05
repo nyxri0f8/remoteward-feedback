@@ -1,5 +1,7 @@
 # Feedback Collector (Flutter)
 
+<p align="center"><img src="docs/logo.png" width="128" alt="Feedback Collector logo"></p>
+
 An offline-first Flutter app that lets the **device owner** sign in with Google, collect structured bug reports from users (reporter details, issue, severity, screenshots and videos), and export everything as a **biometric-protected CSV** to the phone's Downloads folder.
 
 Built for the RemoteWard Flutter internship assignment. Design decisions, challenges and future improvements are in **[DESIGN.md](DESIGN.md)**.
