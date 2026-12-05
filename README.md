@@ -32,7 +32,7 @@ A 6¾-minute walkthrough: the app running on a Pixel 7, then the architecture, s
 ## App flow
 
 ```mermaid
-flowchart LR
+flowchart TD
     A([App opens]) --> B[Google Sign-In]
     B --> C{Device owner<br/>already bound?}
     C -- no --> D[Bind this account<br/>as the owner]
@@ -56,7 +56,7 @@ flowchart LR
 ## Export flow
 
 ```mermaid
-flowchart LR
+flowchart TD
     A[Owner taps the<br/>report counter] --> B{Screen lock<br/>set up?}
     B -- no --> R[Export refused]
     B -- yes --> C[System biometric prompt<br/>fingerprint, or device PIN]
@@ -102,21 +102,24 @@ lib/
 ```mermaid
 flowchart TB
     subgraph UI[UI layer]
+      direction LR
       S[Screens and widgets]
     end
-    subgraph BL[BLoC layer]
+    subgraph BL[BLoC layer: all state lives here]
+      direction LR
       AB[AuthBloc] ~~~ FB[FeedbackBloc] ~~~ EB[ExportBloc]
     end
-    subgraph RP[Repository layer]
+    subgraph RP[Repository layer: the workflows]
+      direction LR
       AR[AuthRepository] ~~~ FR[FeedbackRepository] ~~~ ER[ExportRepository]
     end
-    subgraph SV[Service layer, each behind an interface]
-      AS[AuthService<br/>Firebase + Google] ~~~ DB[DatabaseService<br/>SQLite] ~~~ BS[BiometricService]
-      PS[PublicStorageService<br/>MediaStore] ~~~ MP[MediaPickerService] ~~~ DI[DeviceInfoService] ~~~ CS[CsvExportService]
+    subgraph SV[Service layer: one plugin each, behind an interface]
+      direction LR
+      AS[AuthService<br/>Firebase + Google] ~~~ DB[DatabaseService<br/>SQLite] ~~~ BS[BiometricService] ~~~ PS[PublicStorageService<br/>MediaStore] ~~~ MORE[MediaPicker · DeviceInfo<br/>CsvExport services]
     end
-    UI -- events --> BL
-    BL -- state --> UI
-    BL --> RP --> SV
+    UI -- "events down, state up" --> BL
+    BL --> RP
+    RP --> SV
 ```
 
 Layers only depend downwards: **UI → BLoC → Repository → Service**. Every platform plugin sits behind an interface (`AuthService`, `BiometricService`, `PublicStorageService`, `MediaPickerService`, `DeviceInfoService`), so BLoCs are unit-tested with mocks.
