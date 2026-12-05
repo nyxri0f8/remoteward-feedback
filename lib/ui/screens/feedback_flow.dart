@@ -14,7 +14,7 @@ import 'export_sheet.dart';
 import 'media_screen.dart';
 import 'thank_you_screen.dart';
 
-/// Hosts screens 2–5. Which screen is visible is derived purely from
+/// Hosts screens 2–5. The visible screen is a pure function of
 /// [FeedbackState.step]; transitions use the M3 shared-axis pattern.
 class FeedbackFlow extends StatelessWidget {
   const FeedbackFlow({super.key, required this.owner});
@@ -26,12 +26,10 @@ class FeedbackFlow extends StatelessWidget {
       listeners: [
         BlocListener<FeedbackBloc, FeedbackState>(
           listenWhen: (p, n) => n.error != null && p.error != n.error,
-          listener: (context, s) => showErrorSnack(context, s.error!),
+          listener: (context, s) => showVaultToast(context, s.error!),
         ),
-        // Keep the "collected" counter fresh after every submission.
         BlocListener<FeedbackBloc, FeedbackState>(
-          listenWhen: (p, n) =>
-              p.step != n.step && n.step == FeedbackStep.thankYou,
+          listenWhen: (p, n) => p.step != n.step && n.step == FeedbackStep.thankYou,
           listener: (context, _) =>
               context.read<ExportBloc>().add(ExportCountRequested(owner)),
         ),
@@ -43,36 +41,44 @@ class FeedbackFlow extends StatelessWidget {
           return PopScope(
             canPop: s.step == FeedbackStep.userDetails,
             onPopInvokedWithResult: (didPop, _) {
-              if (!didPop) {
-                context.read<FeedbackBloc>().add(const StepBackRequested());
-              }
+              if (!didPop) context.read<FeedbackBloc>().add(const StepBackRequested());
             },
             child: Scaffold(
-              appBar: inForm ? _FlowAppBar(owner: owner, step: s.step) : null,
+              resizeToAvoidBottomInset: true,
               body: SafeArea(
-                top: !inForm,
                 bottom: false,
-                child: PageTransitionSwitcher(
-                  duration: Motion.long,
-                  reverse: !s.forward,
-                  transitionBuilder: (child, primary, secondary) =>
-                      SharedAxisTransition(
-                    animation: primary,
-                    secondaryAnimation: secondary,
-                    transitionType: SharedAxisTransitionType.horizontal,
-                    fillColor: Theme.of(context).colorScheme.surface,
-                    child: child,
+                child: Column(children: [
+                  AnimatedSize(
+                    duration: Motion.medium,
+                    curve: Motion.emphasized,
+                    child: inForm
+                        ? _Header(owner: owner, step: s.step)
+                        : const SizedBox(width: double.infinity),
                   ),
-                  child: KeyedSubtree(
-                    key: ValueKey(s.step),
-                    child: switch (s.step) {
-                      FeedbackStep.userDetails => const UserDetailsScreen(),
-                      FeedbackStep.issue => const IssueScreen(),
-                      FeedbackStep.media => const MediaScreen(),
-                      FeedbackStep.thankYou => const ThankYouScreen(),
-                    },
+                  Expanded(
+                    child: PageTransitionSwitcher(
+                      duration: Motion.long,
+                      reverse: !s.forward,
+                      transitionBuilder: (child, primary, secondary) =>
+                          SharedAxisTransition(
+                        animation: primary,
+                        secondaryAnimation: secondary,
+                        transitionType: SharedAxisTransitionType.horizontal,
+                        fillColor: V.bg,
+                        child: child,
+                      ),
+                      child: KeyedSubtree(
+                        key: ValueKey(s.step),
+                        child: switch (s.step) {
+                          FeedbackStep.userDetails => const UserDetailsScreen(),
+                          FeedbackStep.issue => const IssueScreen(),
+                          FeedbackStep.media => const MediaScreen(),
+                          FeedbackStep.thankYou => const ThankYouScreen(),
+                        },
+                      ),
+                    ),
                   ),
-                ),
+                ]),
               ),
             ),
           );
@@ -82,127 +88,133 @@ class FeedbackFlow extends StatelessWidget {
   }
 }
 
-class _FlowAppBar extends StatelessWidget implements PreferredSizeWidget {
-  const _FlowAppBar({required this.owner, required this.step});
+class _Header extends StatelessWidget {
+  const _Header({required this.owner, required this.step});
   final DeviceOwner owner;
   final FeedbackStep step;
 
   @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight + 22);
-
-  @override
   Widget build(BuildContext context) {
-    final c = Theme.of(context).colorScheme;
-    return AppBar(
-      leading: step == FeedbackStep.userDetails
-          ? null
-          : IconButton(
-              tooltip: 'Back',
-              icon: const Icon(Icons.arrow_back_rounded),
-              onPressed: () =>
-                  context.read<FeedbackBloc>().add(const StepBackRequested()),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(Gap.lg, Gap.sm, Gap.lg, 0),
+      child: Column(children: [
+        SizedBox(
+          height: 48,
+          child: Row(children: [
+            AnimatedSwitcher(
+              duration: Motion.short,
+              transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
+              child: step == FeedbackStep.userDetails
+                  ? _Avatar(owner: owner, key: const ValueKey('a'))
+                  : CircleButton(
+                      key: const ValueKey('b'),
+                      icon: Icons.arrow_back_rounded,
+                      tooltip: 'Back',
+                      onTap: () =>
+                          context.read<FeedbackBloc>().add(const StepBackRequested()),
+                    ),
             ),
-      automaticallyImplyLeading: false,
-      title: BlocBuilder<ExportBloc, ExportState>(
-        builder: (context, e) => Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('New feedback',
-                style: Theme.of(context).textTheme.titleMedium),
-            Text('${e.collected} collected on this device',
-                style: Theme.of(context)
-                    .textTheme
-                    .labelSmall
-                    ?.copyWith(color: c.onSurfaceVariant)),
-          ],
+            const Spacer(),
+            BlocBuilder<ExportBloc, ExportState>(
+              builder: (context, e) => Pressable(
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  showExportSheet(context, owner);
+                },
+                child: Container(
+                  height: 40,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  decoration: const ShapeDecoration(color: V.card, shape: StadiumBorder()),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    const Icon(Icons.inventory_2_rounded, size: 18, color: V.text),
+                    const SizedBox(width: 8),
+                    AnimatedSwitcher(
+                      duration: Motion.medium,
+                      transitionBuilder: (c, a) => SlideTransition(
+                        position: Tween(begin: const Offset(0, 0.6), end: Offset.zero)
+                            .animate(a),
+                        child: FadeTransition(opacity: a, child: c),
+                      ),
+                      child: Text('${e.collected}',
+                          key: ValueKey(e.collected),
+                          style: const TextStyle(
+                              color: V.text, fontWeight: FontWeight.w700, fontSize: 15)),
+                    ),
+                    const SizedBox(width: 4),
+                    const Text('reports', style: TextStyle(color: V.text2, fontSize: 15)),
+                    const SizedBox(width: 6),
+                    const Icon(Icons.ios_share_rounded, size: 16, color: V.text2),
+                  ]),
+                ),
+              ),
+            ),
+          ]),
         ),
-      ),
-      actions: [
-        IconButton.filledTonal(
-          tooltip: 'Export CSV',
-          icon: const Icon(Icons.ios_share_rounded),
-          onPressed: () {
-            HapticFeedback.selectionClick();
-            showExportSheet(context, owner);
-          },
-        ),
-        const SizedBox(width: Gap.xs),
-        _OwnerMenu(owner: owner),
-        const SizedBox(width: Gap.sm),
-      ],
-      bottom: PreferredSize(
-        preferredSize: const Size.fromHeight(22),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(Gap.lg, 0, Gap.lg, Gap.md),
-          child: StepProgress(current: step.index),
-        ),
-      ),
+        const SizedBox(height: Gap.md),
+        StepSegments(current: step.index),
+      ]),
     );
   }
 }
 
-class _OwnerMenu extends StatelessWidget {
-  const _OwnerMenu({required this.owner});
+class _Avatar extends StatelessWidget {
+  const _Avatar({super.key, required this.owner});
   final DeviceOwner owner;
 
-  @override
-  Widget build(BuildContext context) {
-    final c = Theme.of(context).colorScheme;
-    final initial =
-        owner.displayName.isEmpty ? '?' : owner.displayName[0].toUpperCase();
-    return PopupMenuButton<String>(
-      tooltip: 'Account',
-      position: PopupMenuPosition.under,
-      onSelected: (v) async {
-        if (v != 'signout') return;
-        final auth = context.read<AuthBloc>();
-        final ok = await showDialog<bool>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            icon: const Icon(Icons.logout_rounded),
-            title: const Text('Sign out?'),
-            content: const Text(
-                'Collected feedback stays on this device. Only this account can sign back in.'),
-            actions: [
-              TextButton(
-                  onPressed: () => Navigator.pop(ctx, false),
-                  child: const Text('Cancel')),
-              FilledButton(
-                  onPressed: () => Navigator.pop(ctx, true),
-                  child: const Text('Sign out')),
-            ],
-          ),
-        );
-        if (ok ?? false) auth.add(const AuthSignOutRequested());
-      },
-      itemBuilder: (_) => [
-        PopupMenuItem(
-          enabled: false,
-          child: ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(owner.displayName),
-            subtitle: Text(owner.email),
-          ),
+  Future<void> _menu(BuildContext context) async {
+    final auth = context.read<AuthBloc>();
+    final out = await showModalBottomSheet<bool>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(Gap.lg, 0, Gap.lg, Gap.lg),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            _bigAvatar(56),
+            const SizedBox(height: 12),
+            Text(owner.displayName, style: Theme.of(ctx).textTheme.headlineSmall),
+            Text(owner.email, style: const TextStyle(color: V.text2)),
+            const SizedBox(height: 6),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: ShapeDecoration(
+                  color: V.green.withValues(alpha: 0.15), shape: const StadiumBorder()),
+              child: const Text('Device owner',
+                  style: TextStyle(color: V.green, fontSize: 12, fontWeight: FontWeight.w600)),
+            ),
+            const SizedBox(height: Gap.lg),
+            PillButton(
+              label: 'Sign out',
+              style: PillStyle.secondary,
+              icon: Icons.logout_rounded,
+              onPressed: () => Navigator.pop(ctx, true),
+            ),
+            const SizedBox(height: 8),
+            const Text('Reports stay on this phone. Only this account can sign back in.',
+                textAlign: TextAlign.center, style: TextStyle(color: V.text3, fontSize: 12)),
+          ]),
         ),
-        const PopupMenuDivider(),
-        const PopupMenuItem(
-          value: 'signout',
-          child: ListTile(
-            contentPadding: EdgeInsets.zero,
-            leading: Icon(Icons.logout_rounded),
-            title: Text('Sign out'),
-          ),
-        ),
-      ],
-      child: CircleAvatar(
-        radius: 18,
-        backgroundColor: c.primaryContainer,
-        foregroundImage:
-            owner.photoUrl == null ? null : NetworkImage(owner.photoUrl!),
-        child: Text(initial,
-            style: TextStyle(
-                color: c.onPrimaryContainer, fontWeight: FontWeight.w700)),
       ),
     );
+    if (out ?? false) auth.add(const AuthSignOutRequested());
   }
+
+  Widget _bigAvatar(double size) {
+    final initial = owner.displayName.isEmpty ? '?' : owner.displayName[0].toUpperCase();
+    return CircleAvatar(
+      radius: size / 2,
+      backgroundColor: V.accent,
+      foregroundImage: owner.photoUrl == null ? null : NetworkImage(owner.photoUrl!),
+      child: Text(initial,
+          style: TextStyle(
+              color: V.text, fontWeight: FontWeight.w700, fontSize: size * 0.4)),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => CircleButton(
+        icon: Icons.person_rounded,
+        tooltip: 'Account',
+        onTap: () => _menu(context),
+        child: _bigAvatar(44),
+      );
 }

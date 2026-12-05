@@ -1,143 +1,150 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// Design system: Material 3 tokens with Apple-HIG-inspired spacing,
-/// large titles and generous touch targets (>= 48dp).
+/// "Vault" design system — true-black, grouped-row, large-title UI
+/// (Revolut / iOS Settings lineage) built on Material 3 components.
+class V {
+  V._();
+  // Surfaces
+  static const bg = Color(0xFF000000);
+  static const card = Color(0xFF1C1C1E);
+  static const cardHi = Color(0xFF2C2C2E);
+  static const hairline = Color(0xFF38383A);
+  // Text
+  static const text = Color(0xFFFFFFFF);
+  static const text2 = Color(0xFF8E8E93);
+  static const text3 = Color(0xFF636366);
+  // Accent + status
+  static const accent = Color(0xFF6E8BFF);
+  static const green = Color(0xFF30D158);
+  static const red = Color(0xFFFF453A);
+  static const orange = Color(0xFFFF9F0A);
+  static const yellow = Color(0xFFFFD60A);
+}
+
 class AppTheme {
   AppTheme._();
 
-  /// Fallback seed when Android 12+ dynamic colour is not available.
-  static const Color seed = Color(0xFF3D5AFE);
-
-  static ThemeData light([ColorScheme? dynamic]) =>
-      _build(dynamic ?? ColorScheme.fromSeed(seedColor: seed));
-
-  static ThemeData dark([ColorScheme? dynamic]) => _build(
-        dynamic ??
-            ColorScheme.fromSeed(seedColor: seed, brightness: Brightness.dark),
-      );
-
-  static ThemeData _build(ColorScheme scheme) {
-    final base = ThemeData(useMaterial3: true, colorScheme: scheme);
-    final text = base.textTheme;
+  static ThemeData dark() {
+    const scheme = ColorScheme.dark(
+      surface: V.bg,
+      onSurface: V.text,
+      primary: V.text,
+      onPrimary: V.bg,
+      secondary: V.accent,
+      onSecondary: V.text,
+      error: V.red,
+      onError: V.text,
+      surfaceContainerLowest: V.bg,
+      surfaceContainerLow: V.card,
+      surfaceContainer: V.card,
+      surfaceContainerHigh: V.cardHi,
+      surfaceContainerHighest: V.cardHi,
+      outline: V.hairline,
+      outlineVariant: V.hairline,
+      onSurfaceVariant: V.text2,
+    );
+    final base = ThemeData(
+      useMaterial3: true,
+      colorScheme: scheme,
+      brightness: Brightness.dark,
+      scaffoldBackgroundColor: V.bg,
+      splashFactory: InkSparkle.splashFactory,
+    );
+    final t = base.textTheme.apply(bodyColor: V.text, displayColor: V.text);
     return base.copyWith(
-      scaffoldBackgroundColor: scheme.surface,
-      textTheme: text.copyWith(
-        // HIG "Large Title" feel on top of the M3 type scale.
-        displaySmall: text.displaySmall?.copyWith(
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.5,
-        ),
-        headlineMedium: text.headlineMedium?.copyWith(
-          fontWeight: FontWeight.w700,
-          letterSpacing: -0.4,
-        ),
-        titleLarge: text.titleLarge?.copyWith(fontWeight: FontWeight.w600),
+      textTheme: t.copyWith(
+        displaySmall: t.displaySmall?.copyWith(
+            fontSize: 40, fontWeight: FontWeight.w700, letterSpacing: -1.4, height: 1.05),
+        headlineLarge: t.headlineLarge?.copyWith(
+            fontSize: 34, fontWeight: FontWeight.w700, letterSpacing: -1.1, height: 1.08),
+        headlineSmall: t.headlineSmall?.copyWith(
+            fontWeight: FontWeight.w700, letterSpacing: -0.6),
+        titleMedium: t.titleMedium?.copyWith(fontWeight: FontWeight.w600, letterSpacing: -0.2),
+        bodyLarge: t.bodyLarge?.copyWith(fontSize: 16, letterSpacing: -0.2),
+        bodyMedium: t.bodyMedium?.copyWith(color: V.text2, letterSpacing: -0.1),
+        labelMedium: t.labelMedium?.copyWith(color: V.text2, letterSpacing: 0),
       ),
-      appBarTheme: AppBarTheme(
-        backgroundColor: scheme.surface,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        centerTitle: false,
-        systemOverlayStyle: scheme.brightness == Brightness.dark
-            ? SystemUiOverlayStyle.light
-            : SystemUiOverlayStyle.dark,
+      textSelectionTheme: const TextSelectionThemeData(
+        cursorColor: V.accent,
+        selectionColor: Color(0x556E8BFF),
+        selectionHandleColor: V.accent,
       ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: scheme.surfaceContainerHighest.withValues(alpha: 0.5),
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(Radii.md),
-          borderSide: BorderSide.none,
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(Radii.md),
-          borderSide: BorderSide.none,
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(Radii.md),
-          borderSide: BorderSide(color: scheme.primary, width: 2),
-        ),
-        errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(Radii.md),
-          borderSide: BorderSide(color: scheme.error, width: 1.5),
-        ),
+      inputDecorationTheme: const InputDecorationTheme(
+        border: InputBorder.none,
+        enabledBorder: InputBorder.none,
+        focusedBorder: InputBorder.none,
+        errorBorder: InputBorder.none,
+        focusedErrorBorder: InputBorder.none,
+        isDense: true,
+        contentPadding: EdgeInsets.zero,
+        hintStyle: TextStyle(color: V.text3),
+        errorStyle: TextStyle(color: V.red, fontSize: 12, height: 1.4),
       ),
-      filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(
-          minimumSize: const Size.fromHeight(56),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(Radii.lg),
-          ),
-          textStyle: text.titleMedium?.copyWith(fontWeight: FontWeight.w600),
-        ),
-      ),
-      outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size.fromHeight(56),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(Radii.lg),
-          ),
-        ),
-      ),
-      cardTheme: CardThemeData(
-        elevation: 0,
-        color: scheme.surfaceContainerLow,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(Radii.lg),
-        ),
-        margin: EdgeInsets.zero,
+      switchTheme: SwitchThemeData(
+        thumbColor: const WidgetStatePropertyAll(Colors.white),
+        trackColor: WidgetStateProperty.resolveWith(
+            (s) => s.contains(WidgetState.selected) ? V.green : V.cardHi),
+        trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+        thumbIcon: const WidgetStatePropertyAll(null),
       ),
       bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: V.card,
+        modalBackgroundColor: V.card,
         showDragHandle: true,
+        dragHandleColor: V.text3,
+        surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-        ),
+            borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       ),
-      snackBarTheme: SnackBarThemeData(
+      dialogTheme: const DialogThemeData(
+        backgroundColor: V.card,
+        surfaceTintColor: Colors.transparent,
+      ),
+      snackBarTheme: const SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(Radii.md),
-        ),
+        backgroundColor: V.cardHi,
+        contentTextStyle: TextStyle(color: V.text),
+        shape: StadiumBorder(),
+        elevation: 0,
       ),
-      pageTransitionsTheme: const PageTransitionsTheme(
-        builders: {
-          TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
-        },
+      progressIndicatorTheme: const ProgressIndicatorThemeData(color: V.text),
+      pageTransitionsTheme: const PageTransitionsTheme(builders: {
+        TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
+      }),
+      appBarTheme: const AppBarTheme(
+        backgroundColor: V.bg,
+        surfaceTintColor: Colors.transparent,
+        systemOverlayStyle: SystemUiOverlayStyle.light,
       ),
     );
   }
 }
 
-/// M3 shape scale.
 class Radii {
   Radii._();
-  static const double sm = 8;
+  static const double sm = 10;
   static const double md = 16;
-  static const double lg = 20;
+  static const double lg = 22;
   static const double xl = 28;
 }
 
-/// 4-pt spacing grid.
 class Gap {
   Gap._();
   static const double xs = 4;
   static const double sm = 8;
   static const double md = 16;
-  static const double lg = 24;
+  static const double lg = 20;
   static const double xl = 32;
   static const double xxl = 48;
 }
 
-/// M3 motion tokens.
 class Motion {
   Motion._();
-  static const Duration short = Duration(milliseconds: 200);
-  static const Duration medium = Duration(milliseconds: 350);
-  static const Duration long = Duration(milliseconds: 500);
+  static const Duration short = Duration(milliseconds: 180);
+  static const Duration medium = Duration(milliseconds: 320);
+  static const Duration long = Duration(milliseconds: 480);
   static const Curve emphasized = Curves.easeInOutCubicEmphasized;
   static const Curve emphasizedDecelerate = Cubic(0.05, 0.7, 0.1, 1.0);
+  static const Curve spring = Cubic(0.34, 1.36, 0.64, 1);
 }

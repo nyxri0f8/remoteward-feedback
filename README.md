@@ -12,7 +12,7 @@ Built for the RemoteWard Flutter internship assignment. Design decisions, challe
 | DI | `get_it` (single composition root) |
 | Storage | Android **MediaStore** (scoped storage) → `Download/RemoteWardFeedback/` |
 | Export security | `local_auth` (fingerprint / face / PIN / password) |
-| Design | Material 3 + Apple HIG principles, shared-axis motion, haptics |
+| Design | "Vault" true-black design system (Apple HIG grouped lists + M3 motion), haptics |
 | Tests | 17 unit and BLoC tests (`flutter test`) |
 
 ## App flow
@@ -26,9 +26,9 @@ Export (app bar) ──► biometric check ──► CSV in Download/RemoteWardF
 
 1. **Google Login:** the first account to sign in becomes the device owner. Any other Google account is rejected and signed out.
 2. **User Details:** name, email and contact, validated inline.
-3. **Bug Description:** a quick-pick category, a severity picker (Low/Medium/High/Critical), a title and a detailed description.
-4. **Media Collection:** pick screenshots or photos, take a photo, or pick or record a video (up to 10 files). There's a review card and a required consent checkbox.
-5. **Thank You:** an animated confirmation with a ticket number and a 4-second countdown, then it goes back to User Details for the next entry.
+3. **Bug Description:** a quick-pick category, a severity picker (Low/Medium/High/Critical), **the device where the issue happened** (this phone, auto-detected, or another device typed in), a title and a detailed description.
+4. **Media Collection:** pick screenshots or photos, take a photo, or pick or record a video (up to 10 files). There's a review list and a required consent switch.
+5. **Thank You:** an animated confirmation with a ticket number and a 5-second countdown, then it goes back to User Details for the next entry.
 
 ## CSV format
 
@@ -46,7 +46,7 @@ lib/
 ├── app.dart                  Theme + AuthGate (routes on AuthState)
 ├── core/
 │   ├── di/injection.dart     get_it composition root
-│   ├── theme/app_theme.dart  M3 tokens: colour, shape, spacing, motion
+│   ├── theme/app_theme.dart  Vault tokens: colour, type, radii, spacing, motion
 │   └── validators.dart       Pure validators shared by UI and BLoC
 ├── data/
 │   ├── models/               DeviceOwner, UserDetails, FeedbackEntry, MediaAttachment

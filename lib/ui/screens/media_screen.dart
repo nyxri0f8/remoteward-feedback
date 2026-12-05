@@ -11,129 +11,109 @@ import '../../core/theme/app_theme.dart';
 import '../../data/models/models.dart';
 import '../widgets/common.dart';
 
-/// Screen 4 — attach screenshots, photos or videos.
+/// Screen 4 — attach screenshots, photos or videos, review and submit.
 class MediaScreen extends StatelessWidget {
   const MediaScreen({super.key});
 
-  Future<void> _chooseSource(BuildContext context) async {
-    HapticFeedback.selectionClick();
-    final bloc = context.read<FeedbackBloc>();
-    final source = await showModalBottomSheet<MediaSource>(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(Gap.md, 0, Gap.md, Gap.md),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            _SourceTile(Icons.photo_library_outlined, 'Screenshots & photos',
-                'Pick up to 10 from your gallery', MediaSource.gallery),
-            _SourceTile(Icons.photo_camera_outlined, 'Take a photo',
-                'Use the camera', MediaSource.camera),
-            _SourceTile(Icons.video_library_outlined, 'Choose a video',
-                'Screen recordings work great', MediaSource.video),
-            _SourceTile(Icons.videocam_outlined, 'Record a video',
-                'Up to 2 minutes', MediaSource.cameraVideo),
-          ]),
-        ),
-      ),
-    );
-    if (source != null) bloc.add(MediaPickRequested(source));
-  }
-
   @override
   Widget build(BuildContext context) {
-    final c = Theme.of(context).colorScheme;
     final t = Theme.of(context).textTheme;
     return BlocBuilder<FeedbackBloc, FeedbackState>(
       builder: (context, s) {
+        final bloc = context.read<FeedbackBloc>();
         final submitting = s.status == SubmitStatus.submitting;
-        return Column(children: [
-          Expanded(
-            child: CustomScrollView(slivers: [
-              const SliverPadding(
-                padding: EdgeInsets.fromLTRB(Gap.lg, Gap.lg, Gap.lg, Gap.lg),
-                sliver: SliverToBoxAdapter(
-                  child: StepHeader(
-                    eyebrow: 'Step 3 · Evidence',
-                    title: 'Show us the problem',
-                    subtitle:
-                        'Screenshots or a short video make bugs much faster to fix. Optional.',
+        final full = s.media.length >= FeedbackState.maxMedia;
+        void pick(MediaSource src) => bloc.add(MediaPickRequested(src));
+
+        return Stack(children: [
+          ListView(
+            padding: const EdgeInsets.fromLTRB(Gap.lg, Gap.md, Gap.lg, 200),
+            children: [
+              const LargeTitle(
+                title: 'Show us the proof',
+                caption: 'Screenshots or a short screen recording. Optional.',
+              ),
+              const SizedBox(height: Gap.xl),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  _Action(Icons.photo_library_rounded, 'Gallery',
+                      full || submitting ? null : () => pick(MediaSource.gallery)),
+                  _Action(Icons.photo_camera_rounded, 'Camera',
+                      full || submitting ? null : () => pick(MediaSource.camera)),
+                  _Action(Icons.video_library_rounded, 'Video',
+                      full || submitting ? null : () => pick(MediaSource.video)),
+                  _Action(Icons.videocam_rounded, 'Record',
+                      full || submitting ? null : () => pick(MediaSource.cameraVideo)),
+                ],
+              ).animate().fadeIn(delay: 150.ms).slideY(begin: 0.2),
+              const SizedBox(height: Gap.lg),
+              AnimatedSize(
+                duration: Motion.medium,
+                curve: Motion.emphasized,
+                alignment: Alignment.topCenter,
+                child: s.media.isEmpty && s.status != SubmitStatus.picking
+                    ? _EmptyMedia()
+                    : _MediaGrid(
+                        media: s.media,
+                        picking: s.status == SubmitStatus.picking,
+                        onRemove: submitting ? null : (i) => bloc.add(MediaRemoved(i)),
+                      ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(Gap.md, Gap.sm, Gap.md, 0),
+                child: Text('${s.media.length} of ${FeedbackState.maxMedia} attached',
+                    style: t.bodySmall?.copyWith(color: V.text3)),
+              ),
+              const SectionLabel('REVIEW'),
+              Group(children: [
+                _ReviewRow('Reporter', s.user.name),
+                _ReviewRow('Contact', '${s.user.email}\n${s.user.contact}'),
+                _ReviewRow('Issue', s.issueTitle),
+                _ReviewRow(
+                  'Severity',
+                  s.severity.name[0].toUpperCase() + s.severity.name.substring(1),
+                ),
+                if (s.issueDevice != null) _ReviewRow('Device', s.issueDevice!),
+              ]),
+              const SizedBox(height: Gap.lg),
+              Group(
+                footer: 'Required. Their name, contact and attachments are stored '
+                    'on this phone and included in exports.',
+                children: [
+                  SwitchListTile(
+                    value: s.consent,
+                    onChanged: submitting
+                        ? null
+                        : (v) {
+                            HapticFeedback.selectionClick();
+                            bloc.add(ConsentChanged(v));
+                          },
+                    contentPadding: const EdgeInsets.symmetric(horizontal: Gap.md),
+                    title: const Text('Reporter agreed to share this',
+                        style: TextStyle(color: V.text, fontSize: 16)),
                   ),
-                ),
+                ],
               ),
-              SliverPadding(
-                padding: const EdgeInsets.symmetric(horizontal: Gap.lg),
-                sliver: SliverGrid.builder(
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 3,
-                    mainAxisSpacing: Gap.sm,
-                    crossAxisSpacing: Gap.sm,
-                  ),
-                  itemCount: s.media.length + 1,
-                  itemBuilder: (context, i) {
-                    if (i == s.media.length) {
-                      return _AddTile(
-                        busy: s.status == SubmitStatus.picking,
-                        enabled: s.media.length < FeedbackState.maxMedia &&
-                            !submitting,
-                        onTap: () => _chooseSource(context),
-                      );
-                    }
-                    return _MediaTile(
-                      key: ValueKey(s.media[i].localPath),
-                      media: s.media[i],
-                      onRemove: submitting
-                          ? null
-                          : () => context
-                              .read<FeedbackBloc>()
-                              .add(MediaRemoved(i)),
-                    ).animate().scale(
-                        begin: const Offset(0.8, 0.8),
-                        duration: Motion.medium,
-                        curve: Motion.emphasizedDecelerate);
-                  },
-                ),
-              ),
-              SliverPadding(
-                padding: const EdgeInsets.all(Gap.lg),
-                sliver: SliverToBoxAdapter(
-                  child: _SummaryCard(state: s),
-                ),
-              ),
-            ]),
+            ],
           ),
-          BottomCta(
-            label: s.media.isEmpty ? 'Submit without media' : 'Submit feedback',
-            icon: Icons.send_rounded,
-            loading: submitting,
-            onPressed: !s.consent
-                ? null
-                : () {
-              final owner = context.read<AuthBloc>().state.owner;
-              if (owner != null) {
-                context.read<FeedbackBloc>().add(FeedbackSubmitted(owner));
-              }
-            },
-            secondary: Column(mainAxisSize: MainAxisSize.min, children: [
-              CheckboxListTile(
-                value: s.consent,
-                onChanged: submitting
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: BottomBar(
+              child: PillButton(
+                label: 'Submit report',
+                icon: Icons.arrow_upward_rounded,
+                loading: submitting,
+                onPressed: !s.consent
                     ? null
-                    : (v) => context
-                        .read<FeedbackBloc>()
-                        .add(ConsentChanged(v ?? false)),
-                controlAffinity: ListTileControlAffinity.leading,
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                title: Text(
-                  'The reporter agreed to share these details and attachments.',
-                  style: t.bodySmall,
-                ),
+                    : () {
+                        final owner = context.read<AuthBloc>().state.owner;
+                        if (owner != null) bloc.add(FeedbackSubmitted(owner));
+                      },
               ),
-              Text(
-                '${s.media.length} / ${FeedbackState.maxMedia} attached',
-                style: t.labelMedium?.copyWith(color: c.onSurfaceVariant),
-              ),
-            ]),
+            ),
           ),
         ]);
       },
@@ -141,126 +121,130 @@ class MediaScreen extends StatelessWidget {
   }
 }
 
-class _SourceTile extends StatelessWidget {
-  const _SourceTile(this.icon, this.title, this.subtitle, this.source);
+class _Action extends StatelessWidget {
+  const _Action(this.icon, this.label, this.onTap);
   final IconData icon;
-  final String title;
-  final String subtitle;
-  final MediaSource source;
-
+  final String label;
+  final VoidCallback? onTap;
   @override
-  Widget build(BuildContext context) {
-    final c = Theme.of(context).colorScheme;
-    return ListTile(
-      shape:
-          RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.md)),
-      leading: CircleAvatar(
-        backgroundColor: c.secondaryContainer,
-        child: Icon(icon, color: c.onSecondaryContainer),
-      ),
-      title: Text(title),
-      subtitle: Text(subtitle),
-      onTap: () => Navigator.pop(context, source),
-    );
-  }
-}
-
-class _AddTile extends StatelessWidget {
-  const _AddTile({required this.onTap, required this.busy, required this.enabled});
-  final VoidCallback onTap;
-  final bool busy;
-  final bool enabled;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = Theme.of(context).colorScheme;
-    return Material(
-      color: c.primaryContainer.withValues(alpha: enabled ? 0.6 : 0.2),
-      borderRadius: BorderRadius.circular(Radii.md),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(Radii.md),
-        onTap: enabled && !busy ? onTap : null,
-        child: Center(
-          child: busy
-              ? const CircularProgressIndicator(strokeWidth: 2.5)
-              : Column(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(Icons.add_photo_alternate_outlined,
-                      size: 30, color: c.onPrimaryContainer),
-                  const SizedBox(height: Gap.xs),
-                  Text('Add',
-                      style: Theme.of(context)
-                          .textTheme
-                          .labelLarge
-                          ?.copyWith(color: c.onPrimaryContainer)),
-                ]),
+  Widget build(BuildContext context) => Pressable(
+        onTap: onTap == null
+            ? null
+            : () {
+                HapticFeedback.selectionClick();
+                onTap!();
+              },
+        child: AnimatedOpacity(
+          opacity: onTap == null ? 0.35 : 1,
+          duration: Motion.short,
+          child: Column(children: [
+            Container(
+              width: 60,
+              height: 60,
+              decoration: const BoxDecoration(color: V.card, shape: BoxShape.circle),
+              child: Icon(icon, color: V.text, size: 26),
+            ),
+            const SizedBox(height: 8),
+            Text(label, style: const TextStyle(color: V.text2, fontSize: 13)),
+          ]),
         ),
-      ),
-    );
-  }
+      );
 }
 
-class _MediaTile extends StatelessWidget {
-  const _MediaTile({super.key, required this.media, required this.onRemove});
+class _EmptyMedia extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => Container(
+        width: double.infinity,
+        height: 132,
+        decoration: BoxDecoration(
+          color: V.card,
+          borderRadius: BorderRadius.circular(Radii.lg),
+        ),
+        child: const Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Icon(Icons.image_outlined, color: V.text3, size: 32),
+          SizedBox(height: 8),
+          Text('No attachments yet', style: TextStyle(color: V.text2, fontSize: 15)),
+        ]),
+      );
+}
+
+class _MediaGrid extends StatelessWidget {
+  const _MediaGrid({required this.media, required this.picking, required this.onRemove});
+  final List<MediaAttachment> media;
+  final bool picking;
+  final void Function(int)? onRemove;
+
+  @override
+  Widget build(BuildContext context) => GridView.builder(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        padding: EdgeInsets.zero,
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 3, mainAxisSpacing: 8, crossAxisSpacing: 8),
+        itemCount: media.length + (picking ? 1 : 0),
+        itemBuilder: (_, i) {
+          if (i == media.length) {
+            return Container(
+              decoration: BoxDecoration(
+                  color: V.card, borderRadius: BorderRadius.circular(Radii.md)),
+              child: const Center(
+                  child: SizedBox(
+                      width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2.4))),
+            );
+          }
+          return _Thumb(
+            key: ValueKey(media[i].localPath),
+            media: media[i],
+            onRemove: onRemove == null ? null : () => onRemove!(i),
+          )
+              .animate()
+              .fadeIn(duration: Motion.medium)
+              .scale(begin: const Offset(0.85, 0.85), curve: Motion.spring);
+        },
+      );
+}
+
+class _Thumb extends StatelessWidget {
+  const _Thumb({super.key, required this.media, required this.onRemove});
   final MediaAttachment media;
   final VoidCallback? onRemove;
-
   @override
   Widget build(BuildContext context) {
-    final c = Theme.of(context).colorScheme;
-    final isVideo = media.type == MediaType.video;
+    final video = media.type == MediaType.video;
     return ClipRRect(
       borderRadius: BorderRadius.circular(Radii.md),
       child: Stack(fit: StackFit.expand, children: [
-        if (isVideo)
+        if (video)
           Container(
-            color: c.inverseSurface,
-            child: Icon(Icons.play_circle_fill_rounded,
-                size: 40, color: c.onInverseSurface),
+            color: V.cardHi,
+            child: const Icon(Icons.play_arrow_rounded, color: V.text, size: 40),
           )
         else
-          Image.file(
-            File(media.localPath),
-            fit: BoxFit.cover,
-            cacheWidth: 300,
-            errorBuilder: (_, _, _) => Container(
-              color: c.surfaceContainerHighest,
-              child: const Icon(Icons.broken_image_outlined),
-            ),
-          ),
-        if (isVideo)
-          Positioned(
-            left: 6,
-            bottom: 6,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: Colors.black54,
-                borderRadius: BorderRadius.circular(Radii.sm),
-              ),
-              child: const Text('VIDEO',
-                  style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700)),
-            ),
+          Image.file(File(media.localPath),
+              fit: BoxFit.cover,
+              cacheWidth: 320,
+              errorBuilder: (_, _, _) => Container(
+                  color: V.cardHi, child: const Icon(Icons.broken_image_outlined, color: V.text3))),
+        if (video)
+          const Positioned(
+            left: 8,
+            bottom: 8,
+            child: Icon(Icons.videocam_rounded, color: V.text, size: 16),
           ),
         if (onRemove != null)
           Positioned(
-            top: 4,
-            right: 4,
-            child: Material(
-              color: Colors.black54,
-              shape: const CircleBorder(),
-              child: InkWell(
-                customBorder: const CircleBorder(),
-                onTap: () {
-                  HapticFeedback.lightImpact();
-                  onRemove!();
-                },
-                child: const Padding(
-                  padding: EdgeInsets.all(4),
-                  child: Icon(Icons.close_rounded, size: 18, color: Colors.white),
-                ),
+            top: 6,
+            right: 6,
+            child: Pressable(
+              onTap: () {
+                HapticFeedback.lightImpact();
+                onRemove!();
+              },
+              child: Container(
+                width: 26,
+                height: 26,
+                decoration: const BoxDecoration(color: Color(0xCC000000), shape: BoxShape.circle),
+                child: const Icon(Icons.close_rounded, size: 16, color: V.text),
               ),
             ),
           ),
@@ -269,45 +253,25 @@ class _MediaTile extends StatelessWidget {
   }
 }
 
-/// Review card so the collector can double-check before submitting.
-class _SummaryCard extends StatelessWidget {
-  const _SummaryCard({required this.state});
-  final FeedbackState state;
-
+class _ReviewRow extends StatelessWidget {
+  const _ReviewRow(this.label, this.value);
+  final String label;
+  final String value;
   @override
-  Widget build(BuildContext context) {
-    final c = Theme.of(context).colorScheme;
-    final t = Theme.of(context).textTheme;
-    Widget row(IconData i, String label, String value) => Padding(
-          padding: const EdgeInsets.only(bottom: Gap.sm),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Icon(i, size: 18, color: c.onSurfaceVariant),
-            const SizedBox(width: Gap.sm),
-            SizedBox(
-                width: 64,
-                child: Text(label,
-                    style: t.labelMedium?.copyWith(color: c.onSurfaceVariant))),
-            Expanded(
-                child: Text(value,
-                    style: t.bodyMedium,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis)),
-          ]),
-        );
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(Gap.md),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Review', style: t.titleMedium),
-          const SizedBox(height: Gap.md),
-          row(Icons.person_outline_rounded, 'Reporter',
-              '${state.user.name} · ${state.user.email}'),
-          row(Icons.phone_outlined, 'Contact', state.user.contact),
-          row(Icons.bug_report_outlined, 'Issue',
-              '${state.issueTitle} · ${state.severity.name}'),
-          row(Icons.notes_rounded, 'Details', state.description),
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: Gap.md, vertical: 14),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SizedBox(
+            width: 92,
+            child: Text(label, style: const TextStyle(color: V.text2, fontSize: 15)),
+          ),
+          Expanded(
+            child: Text(value,
+                textAlign: TextAlign.right,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: V.text, fontSize: 15, height: 1.35)),
+          ),
         ]),
-      ),
-    );
-  }
+      );
 }

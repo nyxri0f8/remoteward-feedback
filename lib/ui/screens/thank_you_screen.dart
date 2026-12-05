@@ -7,21 +7,20 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../blocs/feedback/feedback_bloc.dart';
 import '../../core/theme/app_theme.dart';
+import '../widgets/common.dart';
 
 /// Screen 5 — success, then auto-redirect back to User Details.
 class ThankYouScreen extends StatefulWidget {
-  const ThankYouScreen({super.key, this.redirectAfter = const Duration(seconds: 4)});
+  const ThankYouScreen({super.key, this.redirectAfter = const Duration(seconds: 5)});
   final Duration redirectAfter;
-
   @override
   State<ThankYouScreen> createState() => _ThankYouScreenState();
 }
 
 class _ThankYouScreenState extends State<ThankYouScreen>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _countdown =
-      AnimationController(vsync: this, duration: widget.redirectAfter)
-        ..forward();
+  late final AnimationController _count =
+      AnimationController(vsync: this, duration: widget.redirectAfter)..forward();
   Timer? _timer;
 
   @override
@@ -39,100 +38,88 @@ class _ThankYouScreenState extends State<ThankYouScreen>
   @override
   void dispose() {
     _timer?.cancel();
-    _countdown.dispose();
+    _count.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final c = Theme.of(context).colorScheme;
     final t = Theme.of(context).textTheme;
     final saved = context.select((FeedbackBloc b) => b.state.lastSaved);
-    final firstName = saved?.user.name.split(' ').first ?? '';
+    final first = saved?.user.name.split(' ').first ?? '';
+    final ticket = '#${(saved?.id ?? 0).toString().padLeft(4, '0')}';
 
     return Padding(
-      padding: const EdgeInsets.all(Gap.lg),
+      padding: EdgeInsets.fromLTRB(
+          Gap.lg, Gap.xl, Gap.lg, Gap.md + MediaQuery.paddingOf(context).bottom),
       child: Column(children: [
-        const Spacer(flex: 2),
-        Stack(alignment: Alignment.center, children: [
-          Container(
-            width: 160,
-            height: 160,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: c.primaryContainer.withValues(alpha: 0.5),
-            ),
-          )
-              .animate(onPlay: (a) => a.repeat(reverse: true))
-              .scale(
-                  begin: const Offset(0.9, 0.9),
-                  end: const Offset(1.05, 1.05),
-                  duration: 1400.ms,
-                  curve: Curves.easeInOut),
-          Container(
-            width: 112,
-            height: 112,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: c.primary),
-            child: Icon(Icons.check_rounded, size: 64, color: c.onPrimary)
-                .animate()
-                .scale(
-                    delay: 250.ms,
-                    begin: Offset.zero,
-                    duration: 500.ms,
-                    curve: Curves.elasticOut),
-          ).animate().scale(
-              begin: const Offset(0.3, 0.3),
-              duration: 450.ms,
-              curve: Motion.emphasizedDecelerate),
-        ]),
+        const Spacer(),
+        SweepRing(
+          size: 132,
+          stroke: 8,
+          color: V.green,
+          duration: const Duration(milliseconds: 900),
+          child: const Icon(Icons.check_rounded, color: V.green, size: 60)
+              .animate()
+              .scale(delay: 650.ms, duration: 450.ms, curve: Motion.spring, begin: Offset.zero),
+        ),
         const SizedBox(height: Gap.xl),
-        Text(
-          firstName.isEmpty ? 'Thank you!' : 'Thank you, $firstName!',
-          textAlign: TextAlign.center,
-          style: t.headlineMedium,
-        ).animate(delay: 300.ms).fadeIn().slideY(begin: 0.3),
+        Text('Report filed', style: t.bodyLarge?.copyWith(color: V.text2))
+            .animate(delay: 300.ms)
+            .fadeIn(),
+        const SizedBox(height: 6),
+        Text(ticket, style: t.displaySmall?.copyWith(fontSize: 56))
+            .animate(delay: 380.ms)
+            .fadeIn()
+            .slideY(begin: 0.25, curve: Motion.emphasizedDecelerate),
         const SizedBox(height: Gap.sm),
         Text(
-          'Your feedback has been saved securely.\nOur team will look into it.',
-          textAlign: TextAlign.center,
-          style: t.bodyLarge?.copyWith(color: c.onSurfaceVariant),
-        ).animate(delay: 400.ms).fadeIn(),
-        if (saved != null) ...[
-          const SizedBox(height: Gap.lg),
-          Chip(
-            avatar: const Icon(Icons.tag_rounded, size: 18),
-            label: Text('Ticket #${saved.id.toString().padLeft(4, '0')}'),
-          ).animate(delay: 500.ms).fadeIn(),
-        ],
-        const Spacer(flex: 3),
+          first.isEmpty ? 'Thanks for the feedback.' : 'Thanks, $first. We\'re on it.',
+          style: t.bodyLarge?.copyWith(color: V.text2),
+        ).animate(delay: 460.ms).fadeIn(),
+        const SizedBox(height: Gap.xl),
+        if (saved != null)
+          Group(children: [
+            _Row('Issue', saved.issueTitle),
+            _Row('Severity',
+                saved.severity.name[0].toUpperCase() + saved.severity.name.substring(1)),
+            _Row('Attachments', '${saved.media.length}'),
+          ]).animate(delay: 540.ms).fadeIn().slideY(begin: 0.1),
+        const Spacer(flex: 2),
         AnimatedBuilder(
-          animation: _countdown,
-          builder: (context, _) {
-            final left = (widget.redirectAfter.inSeconds *
-                    (1 - _countdown.value))
-                .ceil();
-            return Column(children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: _countdown.value,
-                  minHeight: 4,
-                ),
-              ),
-              const SizedBox(height: Gap.sm),
-              Text('Next entry in ${left}s',
-                  style: t.labelMedium?.copyWith(color: c.onSurfaceVariant)),
-            ]);
+          animation: _count,
+          builder: (_, _) {
+            final left =
+                (widget.redirectAfter.inSeconds * (1 - _count.value)).ceil();
+            return PillButton(
+              label: 'New report  ·  ${left}s',
+              style: PillStyle.secondary,
+              onPressed: _next,
+            );
           },
         ),
-        const SizedBox(height: Gap.md),
-        FilledButton.tonal(
-          onPressed: _next,
-          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
-          child: const Text('Collect another now'),
-        ),
-        SizedBox(height: MediaQuery.paddingOf(context).bottom),
       ]),
     );
   }
+}
+
+class _Row extends StatelessWidget {
+  const _Row(this.l, this.v);
+  final String l;
+  final String v;
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: Gap.md, vertical: 14),
+        child: Row(children: [
+          Text(l, style: const TextStyle(color: V.text2, fontSize: 15)),
+          const SizedBox(width: Gap.md),
+          Expanded(
+            child: Text(v,
+                textAlign: TextAlign.right,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: V.text, fontSize: 15)),
+          ),
+        ]),
+      );
 }

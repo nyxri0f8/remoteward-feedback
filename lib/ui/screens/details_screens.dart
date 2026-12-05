@@ -3,15 +3,33 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../blocs/feedback/feedback_bloc.dart';
+import '../../core/di/injection.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/validators.dart';
 import '../../data/models/models.dart';
+import '../../data/services/device_services.dart';
 import '../widgets/common.dart';
 
-/// Screen 2 — details of the person giving feedback.
+/// Shared scaffold for a form step: scrollable body + floating bottom bar.
+class _StepBody extends StatelessWidget {
+  const _StepBody({required this.children, required this.bottom});
+  final List<Widget> children;
+  final Widget bottom;
+  @override
+  Widget build(BuildContext context) => Stack(children: [
+        ListView(
+          padding: const EdgeInsets.fromLTRB(Gap.lg, Gap.md, Gap.lg, 160),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          children: children,
+        ),
+        Positioned(left: 0, right: 0, bottom: 0, child: bottom),
+      ]);
+}
+
+// ═══════════════════════ Screen 2 — User details ═══════════════════════
+
 class UserDetailsScreen extends StatefulWidget {
   const UserDetailsScreen({super.key});
-
   @override
   State<UserDetailsScreen> createState() => _UserDetailsScreenState();
 }
@@ -46,134 +64,121 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
     }
     FocusScope.of(context).unfocus();
     context.read<FeedbackBloc>().add(UserDetailsSubmitted(UserDetails(
-          name: _name.text,
-          email: _email.text,
-          contact: _contact.text,
-        )));
+        name: _name.text, email: _email.text, contact: _contact.text)));
   }
 
   @override
   Widget build(BuildContext context) {
-    return Column(children: [
-      Expanded(
-        child: Form(
-          key: _form,
-          autovalidateMode: _attempted
-              ? AutovalidateMode.onUserInteraction
-              : AutovalidateMode.disabled,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(Gap.lg, Gap.lg, Gap.lg, Gap.xl),
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            children: [
-              const StepHeader(
-                eyebrow: 'Step 1 · Reporter',
-                title: 'Who\'s reporting?',
-                subtitle: 'We\'ll use these details to follow up on the issue.',
-              ),
-              const SizedBox(height: Gap.xl),
-              TextFormField(
-                controller: _name,
-                textCapitalization: TextCapitalization.words,
-                textInputAction: TextInputAction.next,
-                autofillHints: const [AutofillHints.name],
-                maxLength: 80,
-                decoration: const InputDecoration(
-                  labelText: 'Full name',
-                  prefixIcon: Icon(Icons.person_outline_rounded),
-                  counterText: '',
-                ),
-                validator: Validators.name,
-              ),
-              const SizedBox(height: Gap.md),
-              TextFormField(
-                controller: _email,
-                keyboardType: TextInputType.emailAddress,
-                textInputAction: TextInputAction.next,
-                autocorrect: false,
-                autofillHints: const [AutofillHints.email],
-                decoration: const InputDecoration(
-                  labelText: 'Email',
-                  prefixIcon: Icon(Icons.alternate_email_rounded),
-                ),
-                validator: Validators.email,
-              ),
-              const SizedBox(height: Gap.md),
-              TextFormField(
-                controller: _contact,
-                keyboardType: TextInputType.phone,
-                textInputAction: TextInputAction.done,
-                autofillHints: const [AutofillHints.telephoneNumber],
-                inputFormatters: [
-                  FilteringTextInputFormatter.allow(RegExp(r'[0-9+\s()-]')),
-                  LengthLimitingTextInputFormatter(20),
-                ],
-                decoration: const InputDecoration(
-                  labelText: 'Contact number',
-                  hintText: '+91 98765 43210',
-                  prefixIcon: Icon(Icons.phone_outlined),
-                ),
-                validator: Validators.contact,
-                onFieldSubmitted: (_) => _submit(),
-              ),
-              const SizedBox(height: Gap.lg),
-              const _PrivacyNote(),
-            ],
+    return Form(
+      key: _form,
+      autovalidateMode:
+          _attempted ? AutovalidateMode.onUserInteraction : AutovalidateMode.disabled,
+      child: _StepBody(
+        bottom: BottomBar(
+          child: PillButton(label: 'Continue', onPressed: _submit),
+        ),
+        children: [
+          const LargeTitle(
+            title: 'Who\'s reporting?',
+            caption: 'We\'ll use this to follow up once it\'s fixed.',
           ),
-        ),
+          const SizedBox(height: Gap.xl),
+          AutofillGroup(
+            child: Group(
+              footer: 'Stored only on this phone. Never uploaded.',
+              children: [
+                FieldRow(
+                  label: 'Full name',
+                  controller: _name,
+                  hint: 'Asha Rao',
+                  textCapitalization: TextCapitalization.words,
+                  textInputAction: TextInputAction.next,
+                  autofillHints: const [AutofillHints.name],
+                  maxLength: 80,
+                  validator: Validators.name,
+                ),
+                FieldRow(
+                  label: 'Email',
+                  controller: _email,
+                  hint: 'asha@example.com',
+                  keyboardType: TextInputType.emailAddress,
+                  textInputAction: TextInputAction.next,
+                  autofillHints: const [AutofillHints.email],
+                  validator: Validators.email,
+                ),
+                FieldRow(
+                  label: 'Phone',
+                  controller: _contact,
+                  hint: '+91 98765 43210',
+                  keyboardType: TextInputType.phone,
+                  textInputAction: TextInputAction.done,
+                  autofillHints: const [AutofillHints.telephoneNumber],
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(RegExp(r'[0-9+\s()-]'))
+                  ],
+                  maxLength: 20,
+                  validator: Validators.contact,
+                  onSubmitted: (_) => _submit(),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
-      BottomCta(
-        label: 'Continue',
-        icon: Icons.arrow_forward_rounded,
-        onPressed: _submit,
-      ),
-    ]);
+    );
   }
 }
 
-class _PrivacyNote extends StatelessWidget {
-  const _PrivacyNote();
-  @override
-  Widget build(BuildContext context) {
-    final c = Theme.of(context).colorScheme;
-    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Icon(Icons.shield_outlined, size: 18, color: c.onSurfaceVariant),
-      const SizedBox(width: Gap.sm),
-      Expanded(
-        child: Text(
-          'Stored only on this device. Never uploaded.',
-          style: Theme.of(context)
-              .textTheme
-              .bodySmall
-              ?.copyWith(color: c.onSurfaceVariant),
-        ),
-      ),
-    ]);
-  }
+// ═══════════════════════ Screen 3 — Issue ═══════════════════════
+
+class _Category {
+  const _Category(this.name, this.icon, this.color);
+  final String name;
+  final IconData icon;
+  final Color color;
 }
 
-/// Screen 3 — the bug / issue description.
+const _categories = [
+  _Category('Crash', Icons.bolt_rounded, V.red),
+  _Category('Payments', Icons.credit_card_rounded, V.green),
+  _Category('Login', Icons.lock_rounded, V.accent),
+  _Category('Performance', Icons.speed_rounded, V.orange),
+  _Category('UI glitch', Icons.auto_awesome_mosaic_rounded, Color(0xFFBF5AF2)),
+  _Category('Wrong data', Icons.data_object_rounded, V.yellow),
+  _Category('Other', Icons.more_horiz_rounded, V.text2),
+];
+
+const _severityColor = {
+  Severity.low: V.green,
+  Severity.medium: V.yellow,
+  Severity.high: V.orange,
+  Severity.critical: V.red,
+};
+
+const _severitySub = {
+  Severity.low: 'Cosmetic, has a workaround',
+  Severity.medium: 'Annoying, but usable',
+  Severity.high: 'Blocks an important task',
+  Severity.critical: 'Data loss, money or app unusable',
+};
+
+String _cap(String s) => s[0].toUpperCase() + s.substring(1);
+
 class IssueScreen extends StatefulWidget {
   const IssueScreen({super.key});
-
   @override
   State<IssueScreen> createState() => _IssueScreenState();
 }
 
 class _IssueScreenState extends State<IssueScreen> {
+  static const _sep = ' · ';
   final _form = GlobalKey<FormState>();
   late final TextEditingController _title, _desc, _device;
   late Severity _severity;
   late bool _thisDevice;
+  _Category? _category;
   bool _attempted = false;
-
-  static const _suggestions = [
-    'App crashed',
-    'Payment failed',
-    'Login problem',
-    'Slow / freezing',
-    'UI glitch',
-    'Wrong data shown',
-  ];
+  late final Future<String> _deviceName = sl<DeviceInfoService>().describe();
 
   @override
   void initState() {
@@ -182,7 +187,14 @@ class _IssueScreenState extends State<IssueScreen> {
     _severity = s.severity;
     _thisDevice = s.issueDevice == null;
     _device = TextEditingController(text: s.issueDevice ?? '');
-    _title = TextEditingController(text: s.issueTitle);
+    var title = s.issueTitle;
+    final cut = title.indexOf(_sep);
+    if (cut > 0) {
+      final name = title.substring(0, cut);
+      _category = _categories.where((c) => c.name == name).firstOrNull;
+      title = title.substring(cut + _sep.length);
+    }
+    _title = TextEditingController(text: title);
     _desc = TextEditingController(text: s.description)
       ..addListener(() => setState(() {}));
   }
@@ -195,17 +207,67 @@ class _IssueScreenState extends State<IssueScreen> {
     super.dispose();
   }
 
+  Future<void> _pickCategory() async {
+    final c = await showPicker<_Category>(
+      context,
+      title: 'What\'s it related to?',
+      selected: _category,
+      options: [
+        for (final c in _categories)
+          PickerOption(c, c.name, icon: c.icon, color: c.color),
+      ],
+    );
+    if (c != null) setState(() => _category = c);
+  }
+
+  Future<void> _pickSeverity() async {
+    final s = await showPicker<Severity>(
+      context,
+      title: 'How serious is it?',
+      selected: _severity,
+      options: [
+        for (final s in Severity.values)
+          PickerOption(s, _cap(s.name),
+              subtitle: _severitySub[s],
+              icon: Icons.circle,
+              color: _severityColor[s]),
+      ],
+    );
+    if (s != null) setState(() => _severity = s);
+  }
+
+  Future<void> _pickDevice() async {
+    final name = await _deviceName;
+    if (!mounted) return;
+    final thisOne = await showPicker<bool>(
+      context,
+      title: 'Where did it happen?',
+      selected: _thisDevice,
+      options: [
+        PickerOption(true, 'This phone',
+            subtitle: name, icon: Icons.smartphone_rounded, color: V.accent),
+        const PickerOption(false, 'Another device',
+            subtitle: 'The reporter\'s own phone, tablet or laptop',
+            icon: Icons.devices_other_rounded,
+            color: V.orange),
+      ],
+    );
+    if (thisOne != null) setState(() => _thisDevice = thisOne);
+  }
+
   void _submit() {
     setState(() => _attempted = true);
+    if (_category == null) {
+      showVaultToast(context, 'Choose what the issue is related to');
+      return;
+    }
     if (!(_form.currentState?.validate() ?? false)) {
       HapticFeedback.mediumImpact();
       return;
     }
     FocusScope.of(context).unfocus();
-    context
-        .read<FeedbackBloc>()
-        .add(IssueSubmitted(
-          title: _title.text,
+    context.read<FeedbackBloc>().add(IssueSubmitted(
+          title: '${_category!.name}$_sep${_title.text.trim()}',
           description: _desc.text,
           severity: _severity,
           issueDevice: _thisDevice ? null : _device.text,
@@ -214,143 +276,98 @@ class _IssueScreenState extends State<IssueScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final c = Theme.of(context).colorScheme;
-    return Column(children: [
-      Expanded(
-        child: Form(
-          key: _form,
-          autovalidateMode: _attempted
-              ? AutovalidateMode.onUserInteraction
-              : AutovalidateMode.disabled,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(Gap.lg, Gap.lg, Gap.lg, Gap.xl),
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+    return Form(
+      key: _form,
+      autovalidateMode:
+          _attempted ? AutovalidateMode.onUserInteraction : AutovalidateMode.disabled,
+      child: _StepBody(
+        bottom: BottomBar(child: PillButton(label: 'Continue', onPressed: _submit)),
+        children: [
+          const LargeTitle(
+            title: 'What went wrong?',
+            caption: 'The more specific, the faster it gets fixed.',
+          ),
+          const SizedBox(height: Gap.xl),
+          Group(children: [
+            PickerRow(
+              label: 'Category',
+              value: _category?.name ?? 'Choose',
+              placeholder: _category == null,
+              icon: _category?.icon ?? Icons.category_rounded,
+              iconColor: _category?.color ?? (_attempted ? V.red : V.text2),
+              onTap: _pickCategory,
+            ),
+            PickerRow(
+              label: 'Severity',
+              value: _cap(_severity.name),
+              valueColor: _severityColor[_severity],
+              icon: Icons.local_fire_department_rounded,
+              iconColor: _severityColor[_severity],
+              onTap: _pickSeverity,
+            ),
+            FutureBuilder<String>(
+              future: _deviceName,
+              builder: (_, snap) => PickerRow(
+                label: 'Device',
+                value: _thisDevice
+                    ? (snap.data?.split(' · ').first ?? 'This phone')
+                    : 'Another device',
+                icon: _thisDevice ? Icons.smartphone_rounded : Icons.devices_other_rounded,
+                iconColor: _thisDevice ? V.accent : V.orange,
+                onTap: _pickDevice,
+              ),
+            ),
+          ]),
+          AnimatedSize(
+            duration: Motion.medium,
+            curve: Motion.emphasized,
+            alignment: Alignment.topCenter,
+            child: _thisDevice
+                ? const SizedBox(width: double.infinity)
+                : Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Group(children: [
+                      FieldRow(
+                        label: 'Device and OS',
+                        controller: _device,
+                        hint: 'iPhone 13, iOS 18',
+                        textCapitalization: TextCapitalization.words,
+                        maxLength: 80,
+                        validator: Validators.issueDevice,
+                      ),
+                    ]),
+                  ),
+          ),
+          const SectionLabel('DETAILS'),
+          Group(
+            footer: 'Steps to reproduce, what you expected, and what actually happened.',
             children: [
-              const StepHeader(
-                eyebrow: 'Step 2 · Issue',
-                title: 'What went wrong?',
-                subtitle:
-                    'Steps to reproduce, what was expected and what actually happened.',
-              ),
-              const SizedBox(height: Gap.lg),
-              Text('How serious is it?',
-                  style: Theme.of(context).textTheme.titleSmall),
-              const SizedBox(height: Gap.sm),
-              SegmentedButton<Severity>(
-                showSelectedIcon: false,
-                style: SegmentedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(48),
-                ),
-                segments: const [
-                  ButtonSegment(value: Severity.low, label: Text('Low')),
-                  ButtonSegment(value: Severity.medium, label: Text('Medium')),
-                  ButtonSegment(value: Severity.high, label: Text('High')),
-                  ButtonSegment(value: Severity.critical, label: Text('Critical')),
-                ],
-                selected: {_severity},
-                onSelectionChanged: (v) {
-                  HapticFeedback.selectionClick();
-                  setState(() => _severity = v.first);
-                },
-              ),
-              const SizedBox(height: Gap.lg),
-              Text("What's it related to?",
-                  style: Theme.of(context).textTheme.titleSmall),
-              const SizedBox(height: Gap.sm),
-              Wrap(
-                spacing: Gap.sm,
-                runSpacing: Gap.sm,
-                children: [
-                  for (final s in _suggestions)
-                    ChoiceChip(
-                      label: Text(s),
-                      selected: _title.text == s,
-                      onSelected: (_) {
-                        HapticFeedback.selectionClick();
-                        setState(() => _title.text = s);
-                      },
-                    ),
-                ],
-              ),
-              const SizedBox(height: Gap.lg),
-              TextFormField(
+              FieldRow(
+                label: 'Title',
                 controller: _title,
+                hint: 'Pay now shows "failed"',
                 textCapitalization: TextCapitalization.sentences,
                 textInputAction: TextInputAction.next,
-                maxLength: 100,
-                onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(
-                  labelText: 'Issue title',
-                  prefixIcon: Icon(Icons.bug_report_outlined),
-                  counterText: '',
-                ),
-                validator: Validators.issueTitle,
+                maxLength: 80,
+                validator: (v) => Validators.issueTitle(v),
               ),
-              const SizedBox(height: Gap.md),
-              TextFormField(
+              FieldRow(
+                label: 'Description',
                 controller: _desc,
-                minLines: 6,
+                hint: '1. Opened checkout\n2. Tapped Pay now\n3. Spinner, then "failed"',
+                textCapitalization: TextCapitalization.sentences,
+                keyboardType: TextInputType.multiline,
+                minLines: 5,
                 maxLines: 12,
                 maxLength: 2000,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: InputDecoration(
-                  labelText: 'Description',
-                  alignLabelWithHint: true,
-                  hintText:
-                      '1. Opened the app\n2. Tapped “Pay now”\n3. Screen went blank…',
-                  counterText: '${_desc.text.trim().length} / 2000',
-                  counterStyle: TextStyle(color: c.onSurfaceVariant),
-                ),
                 validator: Validators.description,
-              ),
-              const SizedBox(height: Gap.md),
-              Card(
-                child: Column(children: [
-                  SwitchListTile(
-                    value: _thisDevice,
-                    onChanged: (v) {
-                      HapticFeedback.selectionClick();
-                      setState(() => _thisDevice = v);
-                    },
-                    secondary: const Icon(Icons.smartphone_rounded),
-                    title: const Text('Happened on this phone'),
-                    subtitle: Text(_thisDevice
-                        ? 'Device details are added automatically'
-                        : 'Tell us which device had the issue'),
-                  ),
-                  AnimatedSize(
-                    duration: Motion.medium,
-                    curve: Motion.emphasized,
-                    child: _thisDevice
-                        ? const SizedBox(width: double.infinity)
-                        : Padding(
-                            padding: const EdgeInsets.fromLTRB(
-                                Gap.md, 0, Gap.md, Gap.md),
-                            child: TextFormField(
-                              controller: _device,
-                              maxLength: 80,
-                              textCapitalization: TextCapitalization.words,
-                              decoration: const InputDecoration(
-                                labelText: 'Device and OS',
-                                hintText: 'e.g. iPhone 13, iOS 18',
-                                prefixIcon: Icon(Icons.devices_other_rounded),
-                                counterText: '',
-                              ),
-                              validator: Validators.issueDevice,
-                            ),
-                          ),
-                  ),
-                ]),
+                trailing: Text('${_desc.text.trim().length}/2000',
+                    style: const TextStyle(color: V.text3, fontSize: 12)),
               ),
             ],
           ),
-        ),
+        ],
       ),
-      BottomCta(
-        label: 'Continue',
-        icon: Icons.arrow_forward_rounded,
-        onPressed: _submit,
-      ),
-    ]);
+    );
   }
 }

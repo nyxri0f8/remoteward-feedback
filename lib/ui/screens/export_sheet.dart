@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../blocs/export/export_bloc.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/models/models.dart';
+import '../widgets/common.dart';
 
 /// Owner-only CSV export, gated by fingerprint / device credential.
 Future<void> showExportSheet(BuildContext context, DeviceOwner owner) {
@@ -13,10 +14,7 @@ Future<void> showExportSheet(BuildContext context, DeviceOwner owner) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    builder: (_) => BlocProvider.value(
-      value: bloc,
-      child: _ExportSheet(owner: owner),
-    ),
+    builder: (_) => BlocProvider.value(value: bloc, child: _ExportSheet(owner: owner)),
   );
 }
 
@@ -26,86 +24,99 @@ class _ExportSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = Theme.of(context).colorScheme;
     final t = Theme.of(context).textTheme;
     return BlocConsumer<ExportBloc, ExportState>(
       listenWhen: (p, n) => p.status != n.status,
       listener: (_, s) {
         if (s.status == ExportStatus.success) HapticFeedback.heavyImpact();
-        if (s.status == ExportStatus.denied ||
-            s.status == ExportStatus.failure) {
+        if (s.status == ExportStatus.denied || s.status == ExportStatus.failure) {
           HapticFeedback.mediumImpact();
         }
       },
       builder: (context, s) {
-        final (IconData icon, Color tint) = switch (s.status) {
-          ExportStatus.success => (Icons.check_circle_rounded, c.primary),
-          ExportStatus.denied => (Icons.lock_outline_rounded, c.error),
-          ExportStatus.failure => (Icons.error_outline_rounded, c.error),
-          _ => (Icons.fingerprint_rounded, c.primary),
-        };
+        final done = s.status == ExportStatus.success;
+        final bad = s.status == ExportStatus.denied || s.status == ExportStatus.failure;
+        final ringColor = done ? V.green : (bad ? V.red : V.text);
         return SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(Gap.lg, 0, Gap.lg, Gap.lg),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              AnimatedSwitcher(
-                duration: Motion.medium,
-                transitionBuilder: (child, a) =>
-                    ScaleTransition(scale: a, child: child),
-                child: Container(
-                  key: ValueKey(icon),
-                  width: 80,
-                  height: 80,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: tint.withValues(alpha: 0.12),
-                  ),
-                  child: Icon(icon, size: 44, color: tint),
+              SweepRing(
+                size: 150,
+                stroke: 9,
+                color: ringColor,
+                track: V.cardHi,
+                progress: s.collected == 0 ? 0 : 1,
+                child: AnimatedSwitcher(
+                  duration: Motion.medium,
+                  child: done
+                      ? const Icon(Icons.check_rounded,
+                          key: ValueKey('d'), color: V.green, size: 54)
+                      : bad
+                          ? const Icon(Icons.lock_rounded,
+                              key: ValueKey('b'), color: V.red, size: 44)
+                          : Column(
+                              key: const ValueKey('n'),
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text('${s.collected}',
+                                    style: t.displaySmall?.copyWith(fontSize: 44)),
+                                Text(s.collected == 1 ? 'report' : 'reports',
+                                    style: const TextStyle(color: V.text2)),
+                              ],
+                            ),
                 ),
               ),
-              const SizedBox(height: Gap.md),
-              Text('Export feedback', style: t.headlineSmall),
-              const SizedBox(height: Gap.sm),
+              const SizedBox(height: Gap.lg),
+              Text(
+                done
+                    ? 'Exported'
+                    : bad
+                        ? (s.status == ExportStatus.denied ? 'Not verified' : 'Export failed')
+                        : 'Export reports',
+                style: t.headlineSmall,
+              ),
+              const SizedBox(height: 6),
               Text(
                 switch (s.status) {
-                  ExportStatus.success =>
-                    'Saved ${s.collected} entries to\n${s.location}',
-                  ExportStatus.denied || ExportStatus.failure =>
-                    s.message ?? 'Something went wrong.',
-                  ExportStatus.verifying => 'Confirm it\'s you…',
-                  ExportStatus.exporting => 'Writing CSV to Downloads…',
-                  ExportStatus.idle =>
-                    '${s.collected} entries will be saved as a CSV file in your '
-                        'Downloads folder. You\'ll need to verify with your '
-                        'fingerprint or screen lock.',
+                  ExportStatus.success => s.location ?? '',
+                  ExportStatus.denied || ExportStatus.failure => s.message ?? '',
+                  ExportStatus.verifying => 'Confirm it\'s you',
+                  ExportStatus.exporting => 'Writing CSV…',
+                  ExportStatus.idle => 'One CSV with every report collected on this phone.',
                 },
                 textAlign: TextAlign.center,
-                style: t.bodyMedium?.copyWith(color: c.onSurfaceVariant),
+                style: const TextStyle(color: V.text2, height: 1.4),
               ),
               const SizedBox(height: Gap.lg),
-              _CsvPreview(),
+              Container(
+                decoration: BoxDecoration(
+                    color: V.cardHi, borderRadius: BorderRadius.circular(Radii.lg)),
+                child: const Column(children: [
+                  _Info(Icons.table_chart_rounded, V.green, 'Format', 'CSV · Excel-ready'),
+                  Divider(height: 0.5, thickness: 0.5, indent: 58, color: V.hairline),
+                  _Info(Icons.folder_rounded, V.accent, 'Saved to',
+                      'Downloads/RemoteWardFeedback'),
+                  Divider(height: 0.5, thickness: 0.5, indent: 58, color: V.hairline),
+                  _Info(Icons.fingerprint_rounded, V.orange, 'Protected by',
+                      'Fingerprint or screen lock'),
+                ]),
+              ),
               const SizedBox(height: Gap.lg),
-              if (s.status == ExportStatus.success)
-                FilledButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text('Done'),
-                ).animate().fadeIn()
+              if (done)
+                PillButton(label: 'Done', onPressed: () => Navigator.pop(context))
+                    .animate()
+                    .fadeIn()
               else
-                FilledButton.icon(
-                  onPressed: s.busy || s.collected == 0
-                      ? null
-                      : () => context
-                          .read<ExportBloc>()
-                          .add(ExportRequested(owner)),
-                  icon: s.busy
-                      ? const SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2.5))
-                      : const Icon(Icons.fingerprint_rounded),
-                  label: Text(s.collected == 0
+                PillButton(
+                  label: s.collected == 0
                       ? 'Nothing to export yet'
-                      : 'Verify & export CSV'),
+                      : (bad ? 'Try again' : 'Verify and export'),
+                  icon: Icons.fingerprint_rounded,
+                  loading: s.busy,
+                  onPressed: s.collected == 0
+                      ? null
+                      : () => context.read<ExportBloc>().add(ExportRequested(owner)),
                 ),
             ]),
           ),
@@ -115,40 +126,27 @@ class _ExportSheet extends StatelessWidget {
   }
 }
 
-class _CsvPreview extends StatelessWidget {
+class _Info extends StatelessWidget {
+  const _Info(this.icon, this.color, this.label, this.value);
+  final IconData icon;
+  final Color color;
+  final String label;
+  final String value;
   @override
-  Widget build(BuildContext context) {
-    final c = Theme.of(context).colorScheme;
-    const cols = [
-      'Device Owner',
-      'User Details',
-      'Bug/Issue',
-      'User Device',
-      'Description & Media',
-    ];
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(Gap.md),
-      decoration: BoxDecoration(
-        color: c.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(Radii.md),
-      ),
-      child: Wrap(
-        spacing: Gap.xs,
-        runSpacing: Gap.xs,
-        children: [
-          for (final col in cols)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: c.surface,
-                borderRadius: BorderRadius.circular(Radii.sm),
-              ),
-              child: Text(col,
-                  style: Theme.of(context).textTheme.labelSmall),
-            ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: Gap.md, vertical: 12),
+        child: Row(children: [
+          IconTile(icon: icon, color: color),
+          const SizedBox(width: 12),
+          Text(label, style: const TextStyle(color: V.text, fontSize: 15)),
+          const SizedBox(width: Gap.md),
+          Expanded(
+            child: Text(value,
+                textAlign: TextAlign.right,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: V.text2, fontSize: 14)),
+          ),
+        ]),
+      );
 }

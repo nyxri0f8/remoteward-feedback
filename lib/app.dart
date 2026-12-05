@@ -19,8 +19,8 @@ class FeedbackApp extends StatelessWidget {
       child: MaterialApp(
         title: 'Feedback Collector',
         debugShowCheckedModeBanner: false,
-        theme: AppTheme.light(),
-        darkTheme: AppTheme.dark(),
+        theme: AppTheme.dark(),
+        themeMode: ThemeMode.dark,
         home: const _AuthGate(),
       ),
     );

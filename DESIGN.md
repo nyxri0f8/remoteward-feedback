@@ -50,42 +50,32 @@ Media and the CSV go to `Download/RemoteWardFeedback/` (media in `/media`) throu
 ### Privacy and consent
 The media step has a required checkbox: *"The reporter agreed to share these details and attachments."* The BLoC enforces it as well as the button, and a test covers it. Since the app stores third parties' names, emails, phone numbers and media, recording consent is the right default, in line with India's DPDP Act.
 
-## 3. UI/UX
+## 3. UI/UX: the "Vault" design
 
-**Sources:** Material 3 guidelines, Apple's Human Interface Guidelines, and real report and feedback flows on Mobbin (Muse, DoorDash, Meetup, Noom).
+The first build used stock Material 3 widgets and looked generic. I rebuilt the UI in a **true-black, fintech-style "Vault" direction** (in the spirit of Revolut / Apple Wallet), because a bug-report tool should feel precise and trustworthy, not like a form template.
 
-- **Material 3:**
-  - Seed-based tonal colour scheme with automatic dark mode.
-  - The M3 shape scale (8/16/20/28).
-  - Emphasized easing and duration tokens.
-  - Shared-axis page transitions.
-  - `SegmentedButton`, `ChoiceChip`, and bottom sheets with drag handles.
-  - Predictive back on Android 14+.
-- **Apple HIG:**
-  - Large titles with a short explanation on every step.
-  - One task per screen.
-  - Primary action pinned at the bottom in the thumb zone.
-  - Generous 4-pt spacing.
-  - 48–56dp tap targets.
-  - Haptics on selection, success and error.
-- **Mobbin patterns used:**
-  - Category chips: *"What's it related to?"* (Muse, DoorDash).
-  - Required details before submitting.
-  - An explicit confirmation checkbox (Meetup).
-  - A warm, personal thank-you screen (Noom).
-  - A segmented progress bar for multi-step forms.
-- **Motion:** staggered fade/slide entrance for headers, an elastic check-mark on success, a slow ambient background on login, and a countdown bar before the auto-redirect.
-- **Forms:**
-  - Validation shows only after the first submit attempt, then updates live.
-  - Keyboard type, autofill hints and input formatters are set per field.
-  - The keyboard dismisses on scroll.
+**Sources:** Apple's Human Interface Guidelines (grouped inset lists, large titles, system colours), Material 3 (motion tokens, shared-axis transitions, predictive back), and report flows on Mobbin (Muse, DoorDash, Meetup, Noom).
+
+- **Design system (`core/theme/app_theme.dart`, `ui/widgets/common.dart`):**
+  - Pure black `#000` background with iOS-style elevated greys (`#1C1C1E`, `#2C2C2E`), hairline separators and a single periwinkle accent; semantic green/orange/red/yellow for status and severity.
+  - Tight, oversized display type (40/34pt, negative tracking) for large titles.
+  - Reusable primitives: `Group` (inset grouped list), `FieldRow` (label + borderless input in one row), `PickerRow` + `showPicker` (bottom-sheet pickers instead of dropdowns/chips), `PillButton`, `CircleButton`, `SweepRing` (animated progress ring), `StepSegments`, `BottomBar` with a fade-out gradient.
+- **Screens:**
+  - Login: three concentric animated rings, a two-line headline, a feature list and a white "Continue with Google" pill.
+  - Header: round back button, a live **"N reports" chip** that opens the export sheet, and an account avatar (sign-out sheet). Segmented step indicator below.
+  - Issue: Category, Severity and **Device** are picker rows (bottom sheets with icons and descriptions); "Another device" reveals a free-text field. Title + description with a live counter.
+  - Media: circular quick actions (Gallery, Camera, Video, Record), a thumbnail grid, a review list and an iOS-style consent switch.
+  - Thank you: ring-and-check animation, a big **ticket number**, summary list and a "New report · 5s" countdown pill.
+  - Export: a bottom sheet with a ring showing the report count that turns green on success or red/lock on failure; fingerprint-gated "Verify and export".
+- **Motion:** shared-axis horizontal transitions driven by BLoC state (direction aware), spring-scaled check marks, staggered fade/slide entrances, a scale-on-press for every tappable, and haptics on selection, success and error.
+- **Accessibility:** 44–58dp targets, tooltips on icon buttons, high-contrast text on black, and validation messages inline under each field.
 
 ## 4. Challenges
 
 1. **New plugin APIs.** `google_sign_in` 7 moved to Credential Manager, with `GoogleSignIn.instance.initialize()` and `authenticate()`. `local_auth` 3 replaced `AuthenticationOptions` with named parameters and added `LocalAuthException`. I read the plugin source in the pub cache to use the current APIs correctly instead of outdated tutorials.
 2. **MediaStore deletes the temp file it's given.** `media_store_plus.saveFile` removes its input after copying, so the service stages a throwaway copy first. Otherwise the private copy shown in previews would vanish.
 3. **`local_auth` needs a `FragmentActivity` and an AppCompat theme.** Without them, BiometricPrompt crashes on older Android, so `MainActivity` extends `FlutterFragmentActivity` and the launch themes use `Theme.AppCompat.DayNight`.
-4. **Framework split.** On Flutter 3.47, `dynamic_color` (wallpaper colours) returns a `ColorScheme` from the new `material_ui` package that doesn't match the SDK's type yet. I dropped it for a seeded M3 scheme rather than add a fragile conversion.
+4. **Framework split.** On Flutter 3.47, `dynamic_color` (wallpaper colours) returns a `ColorScheme` from the new `material_ui` package that doesn't match the SDK's type yet. I dropped it for a fixed hand-tuned palette (the Vault design) rather than add a fragile conversion.
 5. **Gradle on AGP 9.** `media_store_plus` still compiles against android-33, which current AndroidX (`fragment` 1.7, `window` 1.2) rejects. The root `build.gradle.kts` raises every plugin module to API 36 via `androidComponents.finalizeDsl`, the AGP 9-safe hook, since `afterEvaluate` is no longer allowed. Kotlin incremental compilation is turned off because the project and the pub cache live on different Windows drives, which corrupts Kotlin's incremental caches.
 6. **Release builds.** R8 is on for release, with ProGuard keep-rules for the GSON reflection that `media_store_plus` uses.
 
