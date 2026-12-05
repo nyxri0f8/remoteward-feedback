@@ -81,7 +81,7 @@ The first build used stock Material 3 widgets and looked generic. I rebuilt the 
 
 ## 5. Testing
 
-`flutter test` runs 17 tests:
+`flutter test` runs 18 tests:
 - **Validators:** edge cases.
 - **CSV:** header order, one row per entry, BOM, injection sanitising.
 - **DatabaseService** on real in-memory SQLite: the one-owner constraint, a transaction with media, filtering by owner, counts.

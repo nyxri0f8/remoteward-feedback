@@ -1,6 +1,12 @@
+<p align="center"><img src="docs/banner.png" alt="Feedback Collector: every bug, filed properly" width="100%"></p>
+
 # Feedback Collector (Flutter)
 
-<p align="center"><img src="docs/logo.png" width="128" alt="Feedback Collector logo"></p>
+<p align="center">
+  <a href="https://github.com/nyxri0f8/remoteward-feedback/releases/tag/v1.0.1"><b>Download the APK (v1.0.1)</b></a> ·
+  <a href="#demo-video"><b>Watch the demo</b></a> ·
+  <a href="DESIGN.md"><b>Read the design doc</b></a>
+</p>
 
 An offline-first Flutter app that lets the **device owner** sign in with Google, collect structured bug reports from users (reporter details, issue, severity, screenshots and videos), and export everything as a **biometric-protected CSV** to the phone's Downloads folder.
 
@@ -15,15 +21,30 @@ Built for the RemoteWard Flutter internship assignment. Design decisions, challe
 | Storage | Android **MediaStore** (scoped storage) → `Download/RemoteWardFeedback/` |
 | Export security | `local_auth` (fingerprint / face / PIN / password) |
 | Design | "Vault" true-black design system (Apple HIG grouped lists + M3 motion), haptics |
-| Tests | 17 unit and BLoC tests (`flutter test`) |
+| Tests | 18 unit and BLoC tests (`flutter test`) |
+
+## Demo video
+
+[![Watch the 6-minute walkthrough](docs/demo-thumb.png)](https://github.com/nyxri0f8/remoteward-feedback/releases/download/v1.0.1/RemoteWard_Feedback_App_Demo.mp4)
+
+A 6¾-minute walkthrough: the app running on a Pixel 7, then the architecture, security and scaling plan. Subtitles are burned in; an `.srt` is attached to the [v1.0.1 release](https://github.com/nyxri0f8/remoteward-feedback/releases/tag/v1.0.1) too.
 
 ## App flow
 
-```
-Google Login ──► User Details ──► Bug Description ──► Media ──► Thank You
-                     ▲                                             │
-                     └──────────── auto-redirect after 4 s ────────┘
-Export (app bar) ──► biometric check ──► CSV in Download/RemoteWardFeedback/
+```mermaid
+flowchart LR
+    A([App opens]) --> B[Google Sign-In]
+    B --> C{Device owner<br/>already bound?}
+    C -- no --> D[Bind this account<br/>as the owner]
+    C -- "yes, same account" --> E
+    C -- "yes, other account" --> X[Rejected and<br/>signed out]
+    X --> B
+    D --> E[1 · User details<br/>name · email · phone]
+    E --> F[2 · The bug<br/>category · severity · device<br/>title · description]
+    F --> G[3 · Proof<br/>up to 10 photos or videos<br/>review + consent]
+    G --> H[(SQLite<br/>one transaction)]
+    H --> I[4 · Thank you<br/>ticket number]
+    I -- "auto-return after 5 s" --> E
 ```
 
 1. **Google Login:** the first account to sign in becomes the device owner. Any other Google account is rejected and signed out.
@@ -31,6 +52,20 @@ Export (app bar) ──► biometric check ──► CSV in Download/RemoteWardF
 3. **Bug Description:** a quick-pick category, a severity picker (Low/Medium/High/Critical), **the device where the issue happened** (this phone, auto-detected, or another device typed in), a title and a detailed description.
 4. **Media Collection:** pick screenshots or photos, take a photo, or pick or record a video (up to 10 files). There's a review list and a required consent switch.
 5. **Thank You:** an animated confirmation with a ticket number and a 5-second countdown, then it goes back to User Details for the next entry.
+
+## Export flow
+
+```mermaid
+flowchart LR
+    A[Owner taps the<br/>report counter] --> B{Screen lock<br/>set up?}
+    B -- no --> R[Export refused]
+    B -- yes --> C[System biometric prompt<br/>fingerprint, or device PIN]
+    C -- failed or cancelled --> D[Export cancelled]
+    C -- verified --> E[Read every report<br/>for this owner]
+    E --> F[Escape formula cells<br/>CSV-injection safe]
+    F --> G[Write via MediaStore<br/>Download/RemoteWardFeedback/]
+    G --> H([Exported])
+```
 
 ## CSV format
 
@@ -64,6 +99,26 @@ lib/
     └── widgets/              StepHeader, StepProgress, BottomCta, snackbars
 ```
 
+```mermaid
+flowchart TB
+    subgraph UI[UI layer]
+      S[Screens and widgets]
+    end
+    subgraph BL[BLoC layer]
+      AB[AuthBloc] ~~~ FB[FeedbackBloc] ~~~ EB[ExportBloc]
+    end
+    subgraph RP[Repository layer]
+      AR[AuthRepository] ~~~ FR[FeedbackRepository] ~~~ ER[ExportRepository]
+    end
+    subgraph SV[Service layer, each behind an interface]
+      AS[AuthService<br/>Firebase + Google] ~~~ DB[DatabaseService<br/>SQLite] ~~~ BS[BiometricService]
+      PS[PublicStorageService<br/>MediaStore] ~~~ MP[MediaPickerService] ~~~ DI[DeviceInfoService] ~~~ CS[CsvExportService]
+    end
+    UI -- events --> BL
+    BL -- state --> UI
+    BL --> RP --> SV
+```
+
 Layers only depend downwards: **UI → BLoC → Repository → Service**. Every platform plugin sits behind an interface (`AuthService`, `BiometricService`, `PublicStorageService`, `MediaPickerService`, `DeviceInfoService`), so BLoCs are unit-tested with mocks.
 
 ## Setup
@@ -93,7 +148,7 @@ flutter pub get
 
 ```bash
 flutter run            # on a connected Android phone
-flutter test           # 17 unit + BLoC tests
+flutter test           # 18 unit + BLoC tests
 flutter build apk      # release APK (R8 minified)
 ```
 
