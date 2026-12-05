@@ -366,26 +366,43 @@ class CircleButton extends StatelessWidget {
 
 /// Bottom action area that floats above content with a fade.
 class BottomBar extends StatelessWidget {
-  const BottomBar({super.key, required this.child, this.above});
+  const BottomBar({super.key, required this.child, this.above, this.floating = true});
   final Widget child;
   final Widget? above;
+
+  /// `true` when laid over scrolling content (fades it out with a gradient);
+  /// `false` when placed below the content in a Column.
+  final bool floating;
+
   @override
-  Widget build(BuildContext context) => Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0x00000000), V.bg, V.bg],
-            stops: [0, 0.25, 1],
-          ),
-        ),
-        padding: EdgeInsets.fromLTRB(
-            Gap.lg, Gap.xl, Gap.lg, Gap.md + MediaQuery.paddingOf(context).bottom),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          if (above != null) ...[above!, const SizedBox(height: 12)],
-          child,
-        ]),
-      );
+  Widget build(BuildContext context) {
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
+    // With the keyboard up the system inset is covered, and every pixel of
+    // the form matters, so the bar shrinks to the button itself.
+    final bottom = keyboard ? Gap.sm : Gap.md + MediaQuery.paddingOf(context).bottom;
+    final top = floating ? Gap.xl : (keyboard ? Gap.sm : Gap.md);
+    return Container(
+      decoration: BoxDecoration(
+        color: floating ? null : V.bg,
+        border: floating || !keyboard
+            ? null
+            : const Border(top: BorderSide(color: V.hairline, width: 0.5)),
+        gradient: floating
+            ? const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0x00000000), V.bg, V.bg],
+                stops: [0, 0.25, 1],
+              )
+            : null,
+      ),
+      padding: EdgeInsets.fromLTRB(Gap.lg, top, Gap.lg, bottom),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        if (above != null && !keyboard) ...[above!, const SizedBox(height: 12)],
+        child,
+      ]),
+    );
+  }
 }
 
 // ─────────────────────────── Progress & rings ───────────────────────────

@@ -16,13 +16,19 @@ class _StepBody extends StatelessWidget {
   final List<Widget> children;
   final Widget bottom;
   @override
-  Widget build(BuildContext context) => Stack(children: [
-        ListView(
-          padding: const EdgeInsets.fromLTRB(Gap.lg, Gap.md, Gap.lg, 160),
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          children: children,
+  Widget build(BuildContext context) => Column(children: [
+        // The list ends above the action bar (no overlay), so when the
+        // keyboard opens, the focused field scrolls into the visible area
+        // instead of hiding behind "Continue".
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(Gap.lg, Gap.md, Gap.lg, Gap.lg),
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            physics: const AlwaysScrollableScrollPhysics(),
+            children: children,
+          ),
         ),
-        Positioned(left: 0, right: 0, bottom: 0, child: bottom),
+        bottom,
       ]);
 }
 
@@ -75,6 +81,7 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
           _attempted ? AutovalidateMode.onUserInteraction : AutovalidateMode.disabled,
       child: _StepBody(
         bottom: BottomBar(
+          floating: false,
           child: PillButton(label: 'Continue', onPressed: _submit),
         ),
         children: [
@@ -281,7 +288,9 @@ class _IssueScreenState extends State<IssueScreen> {
       autovalidateMode:
           _attempted ? AutovalidateMode.onUserInteraction : AutovalidateMode.disabled,
       child: _StepBody(
-        bottom: BottomBar(child: PillButton(label: 'Continue', onPressed: _submit)),
+        bottom: BottomBar(
+            floating: false,
+            child: PillButton(label: 'Continue', onPressed: _submit)),
         children: [
           const LargeTitle(
             title: 'What went wrong?',
@@ -358,7 +367,9 @@ class _IssueScreenState extends State<IssueScreen> {
                 textCapitalization: TextCapitalization.sentences,
                 keyboardType: TextInputType.multiline,
                 minLines: 5,
-                maxLines: 12,
+                // Grow with the text instead of scrolling inside the box, so
+                // a drag anywhere on the screen scrolls the whole page.
+                maxLines: null,
                 maxLength: 2000,
                 validator: Validators.description,
                 trailing: Text('${_desc.text.trim().length}/2000',
